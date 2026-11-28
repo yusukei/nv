@@ -16,5 +16,21 @@ log:
     kind: agent
     name: エージェント
   text: '題を付けました: wrangler-compose の nv への依存を疎結合にし、別々に配れるようにする'
-updated_at: 2026-11-28T17:09:40.833806+09:00
-rev: 2
+updated_at: 2026-11-28T21:38:29.141534+09:00
+results:
+- summary: |-
+    できたこと: wrangler-compose を nv とは別に入れて使えるようにしました(0.1.22 として配布し、この PC も nv self update で 0.1.22 にしました)。
+    - nv が無くても動きます。同じフォルダの nv → PATH にある nv → PATH にある node・npm の順に探し、nv が無いときは package-lock.json と違う依存を自分で npm ci でそろえます。案内に出すコマンドも nv を含まない形(npx wrangler login など)になります。nv が古すぎると止まります。
+    - wrangler-compose self update(同じフォルダに nv があれば nv も同じ版にする)と、install skill・uninstall skill を足しました。今までどおり nv self update でも両方が更新されます。
+    - wrangler-compose が頼っている nv の動きを nv の仕様(REQ-013)に書き、nv を直したときに回す試験(crates/nv/tests/wrangler-compose-contract.sh)を足しました。
+    - 取得・更新・スキルの処理は、nv と wrangler-compose が共有するクレート(crates/tooldist)に移しました。互いのコードには頼りません。
+    確かめたこと: 単体の試験、nv 無しの試験(runner-smoke)、self update とスキルの試験、nv の約束の試験、手元と静的なファイルの試験(nv を同じフォルダに置いた今までの形)。
+    できなかったこと: リモートと Codemagic の試験(偽の API)は、この PC では偽の API の接続が切れ(Peer disconnected)、直す前の版でも毎回違う箇所で落ちるので、最後まで通せていません。nv が無い形でのリモートの --dry-run up と up は通っています。Windows では確かめていません。
+    確かめてほしいこと: nv を入れていない PC か CI で wrangler-compose だけを置き、いつものプロジェクトで --env local up が動くか。
+  at: 2026-11-28T21:38:29.141527+09:00
+  by:
+    kind: agent
+    name: エージェント
+  tickets:
+  - T-10
+rev: 3

@@ -1,5 +1,5 @@
 id: Q-15
-state: answered
+state: resolved
 question: wrangler-compose の版の番号と更新のしかたを、nv と分けますか
 background: いまは nv と wrangler-compose が同じ版の番号で同じ Release に載り、更新は nv self update が両方をまとめて入れ替えます。wrangler-compose には自分を更新する手段がなく、Claude Code などのスキルも nv が入れます。CLAUDE.md の完了の条件も「nv self update を打って wrangler-compose --version を確かめる」です。別々に配れるようにする(c)にあたって、どこまで分けるかを決める必要があります。
 intent: 配り方と更新のしかたを決め、要求仕様と Release の作りに反映したい
@@ -34,6 +34,12 @@ answer:
     q-15 a
   at: 2026-11-28T17:16:44.394273+09:00
   confirmed: true
+outcome:
+  note: 回答に沿って要求仕様・詳細仕様・実装を直し、0.1.22 として配った(commit 39fb0b4)
+  at: 2026-11-28T21:38:28.897123+09:00
+  by:
+    kind: agent
+    name: エージェント
 created_at: 2026-11-28T17:10:39.820441+09:00
-updated_at: 2026-11-28T17:16:44.394274+09:00
-rev: 2
+updated_at: 2026-11-28T21:38:28.897124+09:00
+rev: 3

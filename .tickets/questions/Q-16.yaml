@@ -1,5 +1,5 @@
 id: Q-16
-state: answered
+state: resolved
 question: nv への依存を疎結合にする要求仕様と受け入れ条件の案で、設計と実装に進んでよいですか
 background: Q-14(nv は任意)と Q-15(版は一つのまま、wrangler-compose にも更新とスキルのコマンドを足す)の答えに沿って、要求仕様の案を書きました。中身は次のとおりです。(1) Node と Wrangler を動かすときは、同じフォルダの nv、PATH にある nv、PATH にある node・npm の順に、最初に見つかったものを使います(REQ-022)。(2) nv を使わないときも、動かす前に依存をロックファイルのとおりにそろえます。(3) nv も node も無いとき、nv が古すぎるときは、何もせずに止まります。(4) 案内に出すコマンドは、使っている方に合わせます(nv が無ければ nv のコマンドを出しません)。(5) wrangler-compose self update(同じフォルダに nv があれば nv も同じ版にする)と、install skill・uninstall skill を足します(REQ-023)。(6) nv の側には、wrangler-compose が頼る nv の動き(nv run・nv sync・nv --version)を書き、nv の試験で確かめます(nv の REQ-013)。いまの使い方(同じフォルダに置いて nv self update で更新する)は変わりません。表示の言語を決める NV_LANG は、そのまま使います。
 intent: 要求仕様の案に承認をもらい、詳細仕様と実装に進みたい
@@ -38,6 +38,12 @@ answer:
   quote: はい。進めてください。
   at: 2026-11-28T21:05:28.659795+09:00
   confirmed: true
+outcome:
+  note: 回答に沿って要求仕様・詳細仕様・実装を直し、0.1.22 として配った(commit 39fb0b4)
+  at: 2026-11-28T21:38:29.015524+09:00
+  by:
+    kind: agent
+    name: エージェント
 created_at: 2026-11-28T17:19:58.150361+09:00
-updated_at: 2026-11-28T21:05:28.659797+09:00
-rev: 2
+updated_at: 2026-11-28T21:38:29.015526+09:00
+rev: 3

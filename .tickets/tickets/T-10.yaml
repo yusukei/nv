@@ -1,19 +1,51 @@
 id: T-10
 title: wrangler-compose の nv への依存を疎結合にする(要求仕様から配布まで)
-state: doing
+state: done
 criteria:
 - id: C-1
   text: wrangler-compose を、nv とは別に入れて使い始められる
-  state: open
+  state: met
+  evidence:
+    how: 'tests/runner-smoke.sh: wrangler-compose だけを一時のフォルダに置き、PATH に node・npm だけがある状態で、依存のそろえ・build・手元の up/ps/down・偽の API へのリモートの --dry-run up と up が通った。直す前の版では「同じフォルダに nv がありません」で失敗(Red)'
+    refs:
+    - commit 39fb0b4
+    at: 2026-11-28T21:38:28.004551+09:00
+    by:
+      kind: agent
+      name: エージェント
 - id: C-2
   text: wrangler-compose だけを新しい版に更新できる
-  state: open
+  state: met
+  evidence:
+    how: 'tests/selfupdate-smoke.sh(手元の偽の Release): 単独での入れ替え・同じフォルダの nv も入れ替え・--check は変えない・検証値の不一致で入れ替えない・最新なら何もしない、が通った(直す前の版では失敗)。本物の Release 0.1.22 で wrangler-compose self update --check が「0.1.22 が最新です」と出た'
+    refs:
+    - commit 39fb0b4
+    at: 2026-11-28T21:38:28.160311+09:00
+    by:
+      kind: agent
+      name: エージェント
 - id: C-3
   text: nv を直しても、wrangler-compose が気づかないうちに壊れない(頼っている nv の動きが仕様に書かれ、試験で確かめられる)
-  state: open
+  state: met
+  evidence:
+    how: nv の REQ-013・AC-013 に頼る動き(nv run の依存のそろえ・標準出力・終了コード、nv --version)を書き、crates/nv/tests/wrangler-compose-contract.sh で確かめた。古い nv は止まる(runner-smoke で確認)
+    refs:
+    - commit 39fb0b4
+    at: 2026-11-28T21:38:28.304944+09:00
+    by:
+      kind: agent
+      name: エージェント
 - id: C-4
   text: いま nv と wrangler-compose を同じフォルダに入れている人は、いままでどおり使え、nv self update で更新できる
-  state: open
+  state: met
+  evidence:
+    how: nv を同じフォルダに置いた形で tests/local-smoke.sh と tests/assets-smoke.sh が通った。この PC で nv self update が nv と wrangler-compose を 0.1.21 → 0.1.22 に入れ替え、スキルも入れ直した。remote-smoke・codemagic-smoke は、偽の API の接続切れ(Peer disconnected)で直す前の版でも毎回違う箇所で落ちるため、最後まで通せていない
+    refs:
+    - commit 39fb0b4
+    at: 2026-11-28T21:38:28.457220+09:00
+    by:
+      kind: agent
+      name: エージェント
 request: I-7
 now:
   blocked: なし
@@ -22,6 +54,13 @@ now:
   by:
     kind: agent
     name: エージェント
+report:
+  changed: wrangler-compose が nv 無しでも動くようにし(起動役)、wrangler-compose self update / install skill / uninstall skill を足した。取得・更新・スキルの処理を共有のクレート tooldist に移した。0.1.22 として配り、手元も更新した
+  verified: |-
+    C-1 wrangler-compose を、nv とは別に入れて使い始められる: tests/runner-smoke.sh: wrangler-compose だけを一時のフォルダに置き、PATH に node・npm だけがある状態で、依存のそろえ・build・手元の up/ps/down・偽の API へのリモートの --dry-run up と up が通った。直す前の版では「同じフォルダに nv がありません」で失敗(Red)
+    C-2 wrangler-compose だけを新しい版に更新できる: tests/selfupdate-smoke.sh(手元の偽の Release): 単独での入れ替え・同じフォルダの nv も入れ替え・--check は変えない・検証値の不一致で入れ替えない・最新なら何もしない、が通った(直す前の版では失敗)。本物の Release 0.1.22 で wrangler-compose self update --check が「0.1.22 が最新です」と出た
+    C-3 nv を直しても、wrangler-compose が気づかないうちに壊れない(頼っている nv の動きが仕様に書かれ、試験で確かめられる): nv の REQ-013・AC-013 に頼る動き(nv run の依存のそろえ・標準出力・終了コード、nv --version)を書き、crates/nv/tests/wrangler-compose-contract.sh で確かめた。古い nv は止まる(runner-smoke で確認)
+    C-4 いま nv と wrangler-compose を同じフォルダに入れている人は、いままでどおり使え、nv self update で更新できる: nv を同じフォルダに置いた形で tests/local-smoke.sh と tests/assets-smoke.sh が通った。この PC で nv self update が nv と wrangler-compose を 0.1.21 → 0.1.22 に入れ替え、スキルも入れ直した。remote-smoke・codemagic-smoke は、偽の API の接続切れ(Peer disconnected)で直す前の版でも毎回違う箇所で落ちるため、最後まで通せていない
 log:
 - at: 2026-11-28T17:10:46.059321+09:00
   by:
@@ -48,9 +87,34 @@ log:
     kind: agent
     name: エージェント
   text: 保留を解きました（取りかかった状態に戻しました）
+- at: 2026-11-28T21:38:28.004553+09:00
+  by:
+    kind: agent
+    name: エージェント
+  text: 'C-1 を済みにしました: tests/runner-smoke.sh: wrangler-compose だけを一時のフォルダに置き、PATH に node・npm だけがある状態で、依存のそろえ・build・手元の up/ps/down・偽の API へのリモートの --dry-run up と up が通った。直す前の版では「同じフォルダに nv がありません」で失敗(Red)'
+- at: 2026-11-28T21:38:28.160313+09:00
+  by:
+    kind: agent
+    name: エージェント
+  text: 'C-2 を済みにしました: tests/selfupdate-smoke.sh(手元の偽の Release): 単独での入れ替え・同じフォルダの nv も入れ替え・--check は変えない・検証値の不一致で入れ替えない・最新なら何もしない、が通った(直す前の版では失敗)。本物の Release 0.1.22 で wrangler-compose self update --check が「0.1.22 が最新です」と出た'
+- at: 2026-11-28T21:38:28.304946+09:00
+  by:
+    kind: agent
+    name: エージェント
+  text: 'C-3 を済みにしました: nv の REQ-013・AC-013 に頼る動き(nv run の依存のそろえ・標準出力・終了コード、nv --version)を書き、crates/nv/tests/wrangler-compose-contract.sh で確かめた。古い nv は止まる(runner-smoke で確認)'
+- at: 2026-11-28T21:38:28.457222+09:00
+  by:
+    kind: agent
+    name: エージェント
+  text: 'C-4 を済みにしました: nv を同じフォルダに置いた形で tests/local-smoke.sh と tests/assets-smoke.sh が通った。この PC で nv self update が nv と wrangler-compose を 0.1.21 → 0.1.22 に入れ替え、スキルも入れ直した。remote-smoke・codemagic-smoke は、偽の API の接続切れ(Peer disconnected)で直す前の版でも毎回違う箇所で落ちるため、最後まで通せていない'
+- at: 2026-11-28T21:38:28.605389+09:00
+  by:
+    kind: agent
+    name: エージェント
+  text: 完了しました
 created_by:
   kind: agent
   name: エージェント
 created_at: 2026-11-28T17:10:39.463531+09:00
-updated_at: 2026-11-28T21:05:28.960305+09:00
-rev: 7
+updated_at: 2026-11-28T21:38:28.605390+09:00
+rev: 12
