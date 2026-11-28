@@ -35,10 +35,6 @@ now:
     kind: agent
     name: claude-code
     session: ea7464d3-d354-4d15-a57d-288fbae69698
-assignee:
-  kind: agent
-  name: claude-code
-  session: ea7464d3-d354-4d15-a57d-288fbae69698
 report:
   changed: |-
     wrangler-compose のコードと仕様書は変えていない。調査報告(成果物)を付けた。
@@ -164,5 +160,5 @@ created_by:
   name: 起票エージェント
   session: 1afbb35d-d783-41fc-a590-7f01e9017c54
 created_at: 2026-10-30T17:32:44.931510+09:00
-updated_at: 2026-10-30T23:52:52.317824+09:00
-rev: 10
+updated_at: 2026-11-14T19:00:39.647923+09:00
+rev: 11

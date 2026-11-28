@@ -24,10 +24,6 @@ spec_notes:
 - Worker の services.<名前> は placement・observability・cache を書けること。値は wrangler.toml の形と同じ(placement.mode、observability.enabled・head_sampling_rate、cache.enabled)
 - 書いていないキーは Cloudflare の既定に任せ、道具が値を決めて入れないこと
 - 値が不正なときは、どのキーのどの値が悪いかを services.<名前>.<キー> で示して止まること
-assignee:
-  kind: agent
-  name: claude-code
-  session: 772a6be2-c32f-4c2f-92c9-6014dde25318
 report:
   changed: |-
     compose.rs: Worker に placement・observability・cache を足し、WORKER_KEYS に入れて値を検査（mode は smart だけ、enabled は true/false、head_sampling_rate は 0〜1、ほかのキーは使えない）
@@ -65,5 +61,5 @@ created_by:
   name: 起票エージェント
   session: 4bc6156b-4a93-4144-bff8-cacc4efd5f35
 created_at: 2026-10-15T18:31:53.524015+09:00
-updated_at: 2026-10-30T23:52:54.570443+09:00
-rev: 4
+updated_at: 2026-11-14T19:00:39.635425+09:00
+rev: 5

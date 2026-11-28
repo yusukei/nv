@@ -696,14 +696,17 @@ pub fn up(
     update_secret: bool,
 ) -> Result<()> {
     let services = ctx.compose.closure(only)?;
-    // The codemagic service: its token is checked before anything on
-    // Cloudflare or Codemagic is touched (DES-022).
+    // The codemagic service: its token and app id are checked before
+    // anything on Cloudflare or Codemagic is touched (DES-022).
     let codemagic = services.iter().find_map(|s| match &s.kind {
         Kind::Codemagic(c) => Some((s.name.as_str(), &**c)),
         _ => None,
     });
     let cm_token = match codemagic {
-        Some(_) => Some(crate::codemagic::token(&ctx.compose)?),
+        Some(_) => Some((
+            crate::codemagic::token(&ctx.compose)?,
+            crate::codemagic::app_id(&ctx.compose, &ctx.env)?,
+        )),
         None => None,
     };
     let has_containers = services
@@ -754,9 +757,9 @@ pub fn up(
         && !n.resources.iter().any(|r| seen.has(r));
     // What Codemagic has, read with GET only (DES-022).
     let cm = match (codemagic, cm_token) {
-        (Some((_, c)), Some(t)) => {
+        (Some((_, c)), Some((t, id))) => {
             let cm = crate::codemagic::Cm::new(t, crate::codemagic::secret_values(c))?;
-            let now = crate::codemagic::read(&cm, &ctx.compose, c)?;
+            let now = crate::codemagic::read(&cm, &ctx.compose, &id)?;
             let d = crate::codemagic::diff(c, &now.groups, update_secret);
             Some((cm, now, d))
         }
@@ -771,17 +774,6 @@ pub fn up(
             "環境 {} はまだ Cloudflare にありません。新しく作ります",
             "environment {} does not exist on Cloudflare yet; it will be created",
             ctx.env
-        ));
-    }
-    // A new Codemagic app, like a new environment (REQ-015).
-    if let (Some((svc, c)), Some((_, now, _))) = (codemagic, &cm)
-        && now.app_id.is_none()
-    {
-        asks.push(crate::tr!(
-            "{svc}: 環境 {} の Codemagic のアプリはまだありません。{} を新しく登録します",
-            "{svc}: environment {} has no Codemagic app yet; {} will be registered",
-            ctx.env,
-            c.repository
         ));
     }
     // Durable Object classes gone from the compose file: deleted (with
@@ -1013,14 +1005,6 @@ pub fn up(
             if sign == '~' {
                 plan.changed.insert(s.name.clone());
             }
-            if !update_secret {
-                for k in &again {
-                    d.push(crate::tr!(
-                        "secrets.{k}: あるので変えない(入れ直すには --update-secret)",
-                        "secrets.{k}: already there; unchanged (--update-secret sets it again)"
-                    ));
-                }
-            }
             plan.add(sign, format!("Worker {script}"), d);
             for (sign, what, d) in containers {
                 plan.add(sign, what, d);
@@ -1058,8 +1042,8 @@ pub fn up(
             );
         }
     }
-    if let (Some((svc, c)), Some((_, now, d))) = (codemagic, &cm) {
-        for (sign, what, details) in crate::codemagic::plan(svc, c, now, d) {
+    if let (Some((svc, c)), Some((_, _, d))) = (codemagic, &cm) {
+        for (sign, what, details) in crate::codemagic::plan(c, d) {
             plan.add(sign, what, details);
         }
         if !d.kept.is_empty() {
@@ -1319,8 +1303,8 @@ pub fn up(
     write_records(ctx, &records)?;
     // Codemagic after Cloudflare: a stop on Cloudflare leaves it untouched
     // (DES-022).
-    if let (Some((_, c)), Some((cm, now, d))) = (codemagic, &cm) {
-        crate::codemagic::apply(cm, &act, &ctx.compose, c, now, d).context(crate::tr!(
+    if let Some((cm, now, d)) = &cm {
+        crate::codemagic::apply(cm, &act, now, d).context(crate::tr!(
             "Codemagic の途中で止まりました。Cloudflare の展開は済んでいます。Codemagic で済んだことは上に示したところまでです。もう一度 up すれば揃います",
             "stopped part-way on Codemagic; Cloudflare is deployed, and on Codemagic what is shown above was done. Another up finishes the rest"
         ))?;
@@ -1993,15 +1977,27 @@ impl Plan {
         self.lines.push((sign, what, details));
     }
 
+    /// What changes, and what is unchanged only when it has something to
+    /// say (one kept out of the compose file, for one); the rest is only
+    /// counted, so what changes is not lost among it (I-5).
     fn show(&self) {
-        say(crate::tr!("実行の計画:", "plan:"));
         let label = |c: char| match c {
             '+' => crate::tr!("作る", "create"),
             '~' => crate::tr!("変える", "change"),
             '-' => crate::tr!("消す", "delete"),
             _ => crate::tr!("変わらない", "unchanged"),
         };
-        for (sign, what, details) in &self.lines {
+        let shown: Vec<_> = self
+            .lines
+            .iter()
+            .filter(|(sign, _, details)| *sign != '=' || !details.is_empty())
+            .collect();
+        if shown.is_empty() {
+            say(crate::tr!("実行の計画: 変えるものはありません", "plan: nothing to change"));
+        } else {
+            say(crate::tr!("実行の計画:", "plan:"));
+        }
+        for (sign, what, details) in shown {
             eprintln!("  {sign} {:<10} {what}", label(*sign));
             for d in details {
                 eprintln!("      {d}");
@@ -2265,8 +2261,9 @@ pub fn down(ctx: &Ctx, purge: bool, only: &[String]) -> Result<()> {
     if !only.is_empty() {
         ctx.compose.closure(only)?;
     }
-    // The codemagic service goes with every down, --purge or not (REQ-021);
-    // its token is checked before anything is touched.
+    // The codemagic service's variable groups go with every down, --purge
+    // or not; the app stays (REQ-021). The token is checked before anything
+    // is touched.
     let codemagic = ctx
         .compose
         .services
@@ -2400,28 +2397,16 @@ pub fn down(ctx: &Ctx, purge: bool, only: &[String]) -> Result<()> {
         );
     }
     if let Some((_, g)) = &cm {
-        let file = ctx.compose.env_file.display();
-        if g.exists {
-            let groups: Vec<&str> = g.groups.iter().map(|x| x.name.as_str()).collect();
-            eprintln!(
-                "  {}",
-                crate::tr!(
-                    "Codemagic のアプリ {}(変数グループ: {})。ビルドの履歴と成果物も消えます",
-                    "Codemagic app {} (variable groups: {}); its build history and artifacts go too",
-                    g.id,
-                    if groups.is_empty() { "-".to_string() } else { groups.join(", ") }
-                )
-            );
-        } else {
-            eprintln!(
-                "  {}",
-                crate::tr!(
-                    "Codemagic のアプリ {} はもうありません({file} の CODEMAGIC_APP_ID の行だけを消します)",
-                    "Codemagic app {} is already gone (only the CODEMAGIC_APP_ID line of {file} goes)",
-                    g.id
-                )
-            );
-        }
+        let groups: Vec<&str> = g.groups.iter().map(|x| x.name.as_str()).collect();
+        eprintln!(
+            "  {}",
+            crate::tr!(
+                "Codemagic のアプリ {} の変数グループ: {}(アプリは残します)",
+                "Codemagic app {}'s variable groups: {} (the app stays)",
+                g.id,
+                groups.join(", ")
+            )
+        );
     }
     if ctx.dry_run {
         say(crate::tr!(
@@ -2480,7 +2465,7 @@ pub fn down(ctx: &Ctx, purge: bool, only: &[String]) -> Result<()> {
     }
     write_records(ctx, &records)?;
     if let Some((c, g)) = &cm {
-        crate::codemagic::delete(c, &act, &ctx.compose, g)?;
+        crate::codemagic::delete(c, &act, g)?;
     }
     say(crate::tr!("下ろしました", "taken down"));
     Ok(())

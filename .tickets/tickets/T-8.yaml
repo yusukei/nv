@@ -1,0 +1,40 @@
+id: T-8
+title: Codemagic のアプリ登録をやめ、Web での登録と CODEMAGIC_APP_ID の設定を案内する
+state: done
+priority: medium
+body: |-
+  - up はアプリを登録しない(GitHub の読み取り・GITHUB_TOKEN・git の資格も使わない)。CODEMAGIC_APP_ID が無ければ、Codemagic の Web 画面で登録して ID を .env.<環境> に書くよう案内して止まる(Cloudflare に触る前)
+  - down はアプリを消さず、変数グループだけ消す。CODEMAGIC_APP_ID の行も残す(Q-13 の答え)
+  - ps の案内も合わせる。compose の repository は要らなくなる(書いてあっても止めない)
+  - 仕様(REQ-021・DES-022・AC-021)・README・codemagic-smoke を直す
+  完了の条件: cargo test と codemagic-smoke.sh が通る
+request: I-5
+report:
+  changed: |-
+    up がアプリを登録しなくなった(GitHub の読み取り・GITHUB_TOKEN・git の資格も外した)。CODEMAGIC_APP_ID が無ければ Cloudflare にも Codemagic にも触れずに止まり、Web 画面での登録と ID の場所(https://codemagic.io/app/<ID>)を示す
+    down は変数グループだけを消し、アプリと CODEMAGIC_APP_ID の行は残す(Q-13)。道具が .env を書き換えることも無くなった
+    ps の案内、compose の repository(書いてあっても読み飛ばす)、仕様(REQ-021・DES-022・AC-021 ほか)・README・偽の Codemagic と codemagic-smoke.sh を合わせた
+  verified: |-
+    cargo test(94 件)と clippy が通る
+    codemagic-smoke.sh が通る(ID 無しで止まる・登録も削除もしない・.env を書かない・down でグループだけ消え、次の up で同じアプリに戻る など)
+  remaining: 本物の Codemagic では確かめていない(偽の API での試験だけ)
+log:
+- at: 2026-11-11T00:12:52.551605+09:00
+  by:
+    kind: agent
+    name: 依頼のエージェント
+    session: 95c0c6c4-c0fd-4a8c-8471-7dbcb51a6bd3
+  text: 担当を取って始めました
+- at: 2026-11-11T00:18:46.796133+09:00
+  by:
+    kind: agent
+    name: 依頼のエージェント
+    session: 95c0c6c4-c0fd-4a8c-8471-7dbcb51a6bd3
+  text: 完了しました
+created_by:
+  kind: agent
+  name: 依頼のエージェント
+  session: 95c0c6c4-c0fd-4a8c-8471-7dbcb51a6bd3
+created_at: 2026-11-11T00:12:47.289616+09:00
+updated_at: 2026-11-14T19:00:39.714684+09:00
+rev: 4

@@ -76,8 +76,9 @@ grep -a -q "INSERT INTO \"d1_migrations\"\|SQL .*0001_init.sql" api.log || fail 
 
 # Nothing changed: nothing is deployed again, and the plan says so.
 out=$(wc --env staging --dry-run up)
-grep -q '= unchanged  Worker shop--staging--api' <<<"$out" || fail "plan after up: $out"
-grep -q ' 0 to change, 0 to delete' <<<"$out" || fail "plan after up counts: $out"
+grep -q 'plan: nothing to change' <<<"$out" || fail "plan after up: $out"
+grep -q 'unchanged  Worker' <<<"$out" && fail "an unchanged Worker was listed: $out"
+grep -q '0 to create, 0 to change, 0 to delete, [1-9][0-9]* unchanged' <<<"$out" || fail "plan after up counts: $out"
 out=$(wc --env staging up)
 grep -q 'api: unchanged, not deployed' <<<"$out" || fail "second up redeployed: $out"
 # A change shows before and after.
@@ -122,7 +123,8 @@ secret() { curl -fsS "http://127.0.0.1:$PORT/__secret/shop--staging--api/$1" | p
 before=$(wc --env staging --dry-run up | grep '^  ')
 sed -i.bak 's/^STRIPE_KEY=.*/STRIPE_KEY=sk_test_changed/' .env.staging && rm .env.staging.bak
 out=$(wc --env staging --dry-run up)
-grep -q 'secrets.STRIPE_KEY: already there; unchanged (--update-secret sets it again)' <<<"$out" || fail "plan kept secret: $out"
+grep -q 'STRIPE_KEY: already there' <<<"$out" && fail "a kept secret got a plan line: $out"
+grep -q 'secrets already there were not set again (api: STRIPE_KEY)' <<<"$out" || fail "kept secret not noted once: $out"
 [[ "$(grep '^  ' <<<"$out")" == "$before" ]] || fail "a changed secret value alone changed the plan: $out"
 out=$(wc --env staging up)
 [[ $(secret STRIPE_KEY) == sk_test_remote ]] || fail "secret set again without --update-secret"

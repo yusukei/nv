@@ -4,10 +4,6 @@ state: done
 priority: high
 body: assets は文字列(フォルダ)のほか、対応表 { directory, not_found_handling, html_handling, run_worker_first, binding } も受け付ける。値は Wrangler の assets 設定と同じ形で検証し、書いたものだけを手元とリモートの Worker の設定に出す。binding は Worker の env の名前空間に入る。リリースして手元の wrangler-compose を更新する。
 request: I-4
-assignee:
-  kind: agent
-  name: claude-code
-  session: c22f6d39-20c3-497b-96ce-87b363b6bfd7
 report:
   changed: |-
     assets に対応表の形(directory・not_found_handling・html_handling・run_worker_first・binding)を足し、値を確かめて手元とリモートの設定に出す(compose.rs・configs.rs)
@@ -41,5 +37,5 @@ created_by:
   name: claude-code
   session: c22f6d39-20c3-497b-96ce-87b363b6bfd7
 created_at: 2026-11-03T15:31:31.891723+09:00
-updated_at: 2026-11-03T15:47:01.363895+09:00
-rev: 3
+updated_at: 2026-11-14T19:00:39.704206+09:00
+rev: 4

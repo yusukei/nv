@@ -9,10 +9,6 @@ body: |-
 request: I-2
 after:
 - T-2
-assignee:
-  kind: agent
-  name: claude-code
-  session: ea7464d3-d354-4d15-a57d-288fbae69698
 report:
   changed: |-
     要求仕様に Codemagic 対応を書き込んだ: 定義 5・決定・用語(basis)、型 codemagic・CODEMAGIC_API_TOKEN/APP_ID・シークレットの --update-secret・REQ-021(write)、up/down/ps/dry-run(commands)、安全・手で行う段取り・範囲外(common)、AC-005 の改訂と AC-021(acceptance)、要求の一覧(index)、README。
@@ -47,5 +43,5 @@ created_by:
   name: claude-code
   session: ea7464d3-d354-4d15-a57d-288fbae69698
 created_at: 2026-10-30T21:23:28.138936+09:00
-updated_at: 2026-10-30T23:52:52.335001+09:00
-rev: 4
+updated_at: 2026-11-14T19:00:39.660063+09:00
+rev: 5

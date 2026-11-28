@@ -4,10 +4,6 @@ state: done
 priority: high
 body: GitHub App で結ばれていない GitHub のリポジトリでも POST /apps は成功し、repository.provider が generic のアプリができる(2026-10-30 本物で確認)。ビルドできないアプリを黙って作り、CODEMAGIC_APP_ID まで書いてしまう。登録したあと GET /apps/{id} で provider を確かめ、github.com の URL なのに github でなければ、そのアプリを消して止まる(DES-022)。
 request: I-3
-assignee:
-  kind: agent
-  name: claude-code
-  session: b55b9b3c-1386-40a1-85ca-0b1c760f373c
 report:
   changed: |-
     codemagic.rs: 登録の直後に GET /apps/{id} で repository.provider を読み、github.com の URL なのに github でなければ、そのアプリを消して止める(CODEMAGIC_APP_ID は書かない)。既にある CODEMAGIC_APP_ID のアプリが同じ状態でも止める
@@ -45,5 +41,5 @@ created_by:
   name: claude-code
   session: b55b9b3c-1386-40a1-85ca-0b1c760f373c
 created_at: 2026-10-30T23:00:44.745499+09:00
-updated_at: 2026-10-30T23:24:43.776810+09:00
-rev: 4
+updated_at: 2026-11-14T19:00:39.692698+09:00
+rev: 5

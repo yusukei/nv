@@ -1,0 +1,26 @@
+id: I-6
+words: |-
+  前に閉じたチケットの残りを片づける
+
+  前の版では、残りがあってもチケットを完了にできました。次のチケットには、終わっていない仕事（残課題）が書かれています。元の依頼は閉じたままにして、ここで片づけます。要らないものは、利用者に問いで確かめて取り下げます。
+
+  - T-1（Worker の services.<名前> に placement・obser・依頼 I-1「wrangler-compose を拡張したい(app-launcher から。」）: コミットはまだ リモートへの実際のデプロイで Cloudflare に反映されるかは試していない
+  - T-2（wrangler-compose から Codemagic へアプリを登録できる・依頼 I-2「wrangler-composeにcodemagicのサービスへアプリケーション」）: 報告書の D1〜D8(書き方の形・リポジトリの URL・ID が無いとき・手元・down・確かめ・空の値・ps)が未決。 試験で作ったアプリのグループ 5 つが Codemagic に残っている(API では消せない。サポートへの依頼が要る)。 要求仕様の改訂・詳細仕様・実装・本物での受け入れ確認は、報告書のチケットの分け方の案のとおり後続で行う。
+  - T-3（要求仕様に Codemagic 対応(REQ-021)と --update-se・依頼 I-2「wrangler-composeにcodemagicのサービスへアプリケーション」）: コミットしていない(利用者の指示待ち)。 詳細仕様(Codemagic の API の使い方と順序)・実装・本物での受け入れ確認(AC-021)は後続のチケット。 試験で残った Codemagic のグループ 5 つの片づけ(サポートへの依頼)。
+  - T-4（Codemagic 対応(REQ-021・DES-022)と up --upda・依頼 I-2「wrangler-composeにcodemagicのサービスへアプリケーション」）: 本物の Codemagic・Cloudflare では未確認(受け入れは利用者の許可を得てから)。GET /apps/{id} のリポジトリの欄の形も未確認 トークンの誤りは、ID が無いときは登録(Cloudflare の段のあと)で初めて分かる(仕様の API の中に読むだけの確かめが無いため) container の 2 つの試験は Docker が無く未実行。remote-smoke の途中で api の bindings.JOBS が毎回「足す」と出るのは変更前からの偽の API の振る舞い
+  - T-5（手元では Codemagic のサービスの変数の値を求めない・依頼なし）: codemagic-smoke.sh は 125 行目で止まる。Linux の script -qec を使っているので macOS では動かない(今回の変更とは別)。Linux で通しで流すのは未実施 コミットはまだしていない
+  - T-6（GitHub App で結ばれていないリポジトリを Codemagic に登録し・依頼 I-3「今のままでは、GitHub App が無いときに壊れたアプリを黙って作ってしまい」）: github.com 以外(GitLab・Bitbucket など)は判定していない 直した wrangler-compose で本物の Codemagic に登録する試しはしていない コミットはまだしていない
+  - T-7（Worker の assets に Static Assets の振る舞いの設定・依頼 I-4「wrangler-compose の type: worker サービスの as」）: 本物の Cloudflare には展開していない(偽の API のみ)。html_handling・404-page は手元で動かしていない assets の中身のハッシュを版の印に入れたので、assets のある既存の Worker は 0.1.21 で初めの up に一度だけ展開し直す remote-smoke.sh・local-smoke.sh は macOS・日本語の設定でそのままは通らない(以前から) 本体の作業フォルダ(claude/local-dev)にも .tm→.tickets の未コミットの移動があり、pull の前に .tickets を片付ける必要がある
+  - T-8（Codemagic のアプリ登録をやめ、Web での登録と CODEMAGIC_・依頼 I-5「SSH鍵は使わないので、登録の機能は削除して下さい。」）: 本物の Codemagic では確かめていない(偽の API での試験だけ)
+  - T-9（up の実行の計画から、変わらないものの行と「あるので変えない」の行を消す・依頼 I-5「SSH鍵は使わないので、登録の機能は削除して下さい。」）: local-smoke は macOS・日本語の設定・ポートの使用中で前から通らないので回していない(計画の表示はリモートだけで、手元には関わらない) 展開中の「変わっていないので展開しません」の行は残した(計画の外の表示のため)
+said_at: 2026-11-14T19:00:39.750333+09:00
+via: app
+recorded_by:
+  kind: system
+  name: tm
+priority: medium
+split:
+  state: done
+  cost_usd: 0.0
+updated_at: 2026-11-14T19:00:39.750336+09:00
+rev: 1

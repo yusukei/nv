@@ -1,0 +1,42 @@
+id: T-9
+title: up の実行の計画から、変わらないものの行と「あるので変えない」の行を消す
+state: done
+priority: medium
+body: |-
+  - 変わらないもの(=)は行を出さず、最後の数だけにする(compose に無く残すもののように、知らせが要る = の行は残す)
+  - 既にあるシークレットの「あるので変えない」は 1 行ずつ出さない(終わりのまとめの 1 行だけ)
+  - Secure の値の「(Secure。値は出さない)」を短くする
+  - 仕様(REQ-014・AC-014・DES-015)を直す
+  完了の条件: cargo test とスモークが通り、依頼の例のような計画が変わるものだけになる
+request: I-5
+report:
+  changed: |-
+    up の実行の計画で、変わらないもの(=)の行を出さず数だけにした(compose に無く残す資源のように知らせのある = だけは出す)。何も変わらなければ「実行の計画: 変えるものはありません」と数だけ
+    既にあるシークレット・Secure の値の「あるので変えない」の行を消した(終わりの 1 行のまとめだけ残す)。Codemagic の Secure の追加は「NAME: +(Secure)」に短くした
+    仕様 REQ-014・AC-014・DES-015・DES-022 と、remote・container-remote・codemagic のスモークの確かめを合わせた
+  verified: |-
+    cargo test(nv 17・wrangler-compose 94)が通る。clippy の警告は前からの 3 件だけ
+    remote-smoke・container-remote-smoke(macOS 用の script の仲介を使用)・codemagic-smoke・assets-smoke が通る
+  remaining: |-
+    local-smoke は macOS・日本語の設定・ポートの使用中で前から通らないので回していない(計画の表示はリモートだけで、手元には関わらない)
+    展開中の「変わっていないので展開しません」の行は残した(計画の外の表示のため)
+log:
+- at: 2026-11-11T00:18:46.988227+09:00
+  by:
+    kind: agent
+    name: 依頼のエージェント
+    session: 95c0c6c4-c0fd-4a8c-8471-7dbcb51a6bd3
+  text: 担当を取って始めました
+- at: 2026-11-11T00:24:48.578522+09:00
+  by:
+    kind: agent
+    name: 依頼のエージェント
+    session: 95c0c6c4-c0fd-4a8c-8471-7dbcb51a6bd3
+  text: 完了しました
+created_by:
+  kind: agent
+  name: 依頼のエージェント
+  session: 95c0c6c4-c0fd-4a8c-8471-7dbcb51a6bd3
+created_at: 2026-11-11T00:12:50.240515+09:00
+updated_at: 2026-11-14T19:00:39.726124+09:00
+rev: 4

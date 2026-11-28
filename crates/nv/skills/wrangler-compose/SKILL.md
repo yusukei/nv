@@ -41,14 +41,12 @@ remote environment on Cloudflare (needs `nv run wrangler login` once).
   Never print, commit or copy secret values.
 - Remotely, a secret that already exists is not set again (its value cannot be read back): after changing a
   value in `.env.<env>`, run `up --update-secret`. The same goes for Codemagic's Secure values.
-- A `type: codemagic` service registers the environment's Codemagic app on the first remote `up` (with the
-  retype) and writes `CODEMAGIC_APP_ID` into `.env.<env>`; `down` deletes the app. It needs
-  `CODEMAGIC_API_TOKEN` from the user; never print it. If Codemagic's GitHub App does not reach the
-  repository, `up` deletes the app it just registered and stops: the user installs the App, then `up` again.
-  A github.com repository is read from GitHub first (a private one with `GITHUB_TOKEN` or git's credential;
-  never print it). Codemagic holds one app per repository: if one exists, `up` stops and names its id; ask the
-  user before writing it to `CODEMAGIC_APP_ID`, and never delete an app you did not create in this session. Nothing happens locally, and its variables
-  need no value in `.env.local`.
+- A `type: codemagic` service puts the compose file's `groups` into the variable groups of the environment's
+  Codemagic app; `down` deletes those groups only (the app stays). The tool never registers or deletes an
+  app: the user registers it on Codemagic's web screen and writes its id (in the app's URL,
+  `https://codemagic.io/app/<id>`) as `CODEMAGIC_APP_ID` in `.env.<env>`; without it `up` stops before
+  touching anything. Ask the user for the id; do not guess it. It also needs `CODEMAGIC_API_TOKEN` from the
+  user; never print it. Nothing happens locally, and its variables need no value in `.env.local`.
 - `${WC_R2_<SERVICE>_S3}` in a Worker's `environment` is the bucket's S3-compatible endpoint, filled in by
   the tool for local and remote; do not write endpoints per environment by hand.
 - `${WC_R2_<SERVICE>_S3_KEY}` / `${WC_R2_<SERVICE>_S3_SECRET}` in a Worker's `secrets` are the local S3 keys

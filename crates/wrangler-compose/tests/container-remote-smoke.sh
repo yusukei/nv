@@ -122,7 +122,7 @@ grep -q 'keeps replacing container' up1.out || fail "no rollout notice"
 made=$(seen 'APP[+~]')
 out=$(wc --env staging up) || fail "second up: $out"
 grep -q 'unchanged, not deployed' <<<"$out" || fail "second up deployed: $out"
-grep -Eq '= unchanged  container boxes-staging-api-pinger-' <<<"$out" || fail "second plan: $out"
+grep -q 'plan: nothing to change' <<<"$out" || fail "second plan: $out"
 ! grep -q 'keeps replacing container' <<<"$out" || fail "rollout notice without a deploy"
 [[ $(seen 'APP[+~]') == "$made" ]] || fail "second up changed an application"
 
@@ -131,7 +131,7 @@ echo v9 > box/answer.txt
 out=$(wc --env staging --dry-run up) || fail "dry-run after a change: $out"
 grep -Eq '~ change     container boxes-staging-api-pinger-' <<<"$out" || fail "changed image not planned: $out"
 grep -q 'image: changes' <<<"$out" || fail "no image change line: $out"
-grep -Eq '= unchanged  container boxes-staging-api-echo-' <<<"$out" || fail "echo should not change: $out"
+grep -Eq 'container boxes-staging-api-echo-' <<<"$out" && fail "echo should not change: $out"
 wc --env staging up > up3.out || fail "up after a change: $(cat up3.out)"
 [[ $(seen 'ROLLOUT boxes-staging-api-pinger-') -ge 1 ]] || fail "no rollout of the changed container"
 

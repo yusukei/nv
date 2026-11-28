@@ -3,10 +3,6 @@ title: 手元では Codemagic のサービスの変数の値を求めない
 state: done
 priority: high
 body: --env local up で、Codemagic のサービスに書いた変数(LC_TOKEN・API_DOMAIN など)が .env.local に無いとエラーになる。${VAR:-} で逃げると本番で空になり Codemagic の変数が消される。手元では Codemagic のサービスの変数を確かめないようにする(DES-022)。
-assignee:
-  kind: agent
-  name: claude-code
-  session: bfbd492f-cf11-4301-8f2f-e4b8124f77b2
 report:
   changed: |-
     compose.rs: --env local では type が codemagic のサービスの変数を、値が無くても空として読む(${…} の書き方の誤りは止める)。リモートは今までどおり止まる
@@ -37,5 +33,5 @@ created_by:
   name: claude-code
   session: bfbd492f-cf11-4301-8f2f-e4b8124f77b2
 created_at: 2026-10-30T22:30:25.496019+09:00
-updated_at: 2026-10-30T22:30:37.977331+09:00
-rev: 3
+updated_at: 2026-11-14T19:00:39.681983+09:00
+rev: 4

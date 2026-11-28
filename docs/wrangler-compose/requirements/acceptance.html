@@ -135,8 +135,8 @@
 <article class="item" id="ac-014"><h3><span class="id">AC-014</span>dry-run <span class="refs"><a href="commands.html#req-014">REQ-014</a></span></h3>
 <ul>
   <li><code>--dry-run up</code> のあと、何も変わっていない。作るもの・展開するもの・当てる移行・入れるシークレットの名前・展開した値が出る(シークレットの値は出ない)</li>
-  <li>リモートの <code>--dry-run up</code> は、作るもの(+)・変えるもの(~。項目ごとに前と後の値)・消すもの(-)・変わらないもの(=)と、それぞれの数を出す。environment・routes・crons・bindings・バケットの設定・コード・当てる移行の違いが出る。シークレットは名前の増減だけが出る</li>
-  <li>別の PC から同じ環境に <code>--dry-run up</code> を打っても、同じ表示になる(変わっていなければ、すべて「変わらない」)</li>
+  <li>リモートの <code>--dry-run up</code> は、作るもの(+)・変えるもの(~。項目ごとに前と後の値)・消すもの(-)と、変わらないものを含むそれぞれの数を出す。変わらないものは 1 つずつは出ない。environment・routes・crons・bindings・バケットの設定・コード・当てる移行の違いが出る。シークレットは名前の増減だけが出る</li>
+  <li>別の PC から同じ環境に <code>--dry-run up</code> を打っても、同じ表示になる(変わっていなければ「変えるものはありません」と数だけ)</li>
   <li>本番の操作がエラーで止まる条件では、dry-run も同じエラーで止まる</li>
 </ul>
 </article>
@@ -192,15 +192,15 @@
 </article>
 <article class="item" id="ac-021"><h3><span class="id">AC-021</span>Codemagic <span class="refs"><a href="write.html#req-021">REQ-021</a></span></h3>
 <ul>
-  <li>試験用のプロジェクトに <code>codemagic</code> のサービス(グループ 2 つ。秘密でない値と Secure の値を両方持つ)を足し、<code>CODEMAGIC_APP_ID</code> の無い <code>.env.ac-1</code> で <code>up</code> すると、登録することを示して確かめ、Codemagic にアプリができ、その ID が <code>.env.ac-1</code> に書き足される。グループと変数の名前・Secure か・秘密でない値が compose ファイルのとおりになる</li>
-  <li>何も変えずに 2 度目の <code>up</code> をすると、アプリを増やさず、Codemagic を何も変えない</li>
+  <li>試験用のプロジェクトに <code>codemagic</code> のサービス(グループ 2 つ。秘密でない値と Secure の値を両方持つ)を足し、<code>CODEMAGIC_APP_ID</code> の無い <code>.env.ac-1</code> で <code>up</code> すると、Cloudflare にも Codemagic にも触れずに止まり、Web 画面での登録と ID の書き方が示される。Web 画面で登録したアプリの ID を書いて <code>up</code> すると、グループと変数の名前・Secure か・秘密でない値が compose ファイルのとおりになる。アプリは増えも消えもせず、<code>.env.ac-1</code> は書き換わらない</li>
+  <li>何も変えずに 2 度目の <code>up</code> をすると、Codemagic を何も変えない</li>
   <li>秘密でない値を <code>.env.ac-1</code> で変えて <code>up</code> すると変わる。Secure の値を変えて <code>up</code> しても変わらず、そのことと <code>--update-secret</code> が示される。<code>up --update-secret</code> で入れ直される</li>
   <li>compose ファイルからグループを 1 つと、もう 1 つのグループの変数を 1 つ消して <code>up</code> すると、どちらも Codemagic から消える。Codemagic の画面でグループを足して <code>up</code> すると、そのグループも消える</li>
-  <li>別の環境(<code>--env ac-2</code>)で <code>up</code> すると、別のアプリができ、<code>ac-1</code> のアプリとグループは変わらない</li>
-  <li><code>down</code> のあと、<code>ac-1</code> のアプリとグループが Codemagic に残らず、<code>.env.ac-1</code> から <code>CODEMAGIC_APP_ID</code> が消える。<code>ac-2</code> のアプリは残る。もう一度 <code>up</code> すると、新しいアプリで同じ状態に戻る</li>
-  <li><code>--dry-run up</code> は、登録・グループと変数の作る・変える・消すを示し、Codemagic を変えない。<code>ps</code> はアプリと変数の状態を示す。どちらにも、API トークンと Secure の値が出ない</li>
+  <li>別の環境(<code>--env ac-2</code>)で <code>up</code> すると、<code>ac-2</code> の <code>CODEMAGIC_APP_ID</code> のアプリにグループができ、<code>ac-1</code> のアプリとグループは変わらない</li>
+  <li><code>down</code> のあと、<code>ac-1</code> のグループが Codemagic に残らず、アプリと <code>.env.ac-1</code> の <code>CODEMAGIC_APP_ID</code> は残る。<code>ac-2</code> のグループは残る。もう一度 <code>up</code> すると、同じアプリで同じ状態に戻る</li>
+  <li><code>--dry-run up</code> は、グループと変数の作る・変える・消すを示し、Codemagic を変えない。<code>ps</code> はアプリと変数の状態を示す。どちらにも、API トークンと Secure の値が出ない</li>
   <li><code>--env local up</code> は Codemagic に触れず、手元では何もしないことを知らせる</li>
-  <li>失敗: <code>CODEMAGIC_API_TOKEN</code> が無い、または誤っていると、Codemagic に触れる前、または Codemagic の答えを示して止まる。<code>repository</code> が無い・知らないキーを書く・<code>secrets</code> に値をそのまま書くと、何もせずに止まり、場所と理由を示す</li>
+  <li>失敗: <code>CODEMAGIC_API_TOKEN</code> が無い、または誤っていると、Codemagic に触れる前、または Codemagic の答えを示して止まる。<code>CODEMAGIC_APP_ID</code> のアプリが Codemagic に無いと、何もせずに止まり、ID を直すよう示す。知らないキーを書く・<code>secrets</code> に値をそのまま書くと、何もせずに止まり、場所と理由を示す</li>
 </ul>
 </article>
 </section>

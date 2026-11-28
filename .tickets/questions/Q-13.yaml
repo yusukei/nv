@@ -1,5 +1,5 @@
 id: Q-13
-state: answered
+state: resolved
 question: Codemagic のアプリを登録しなくなったあと、down でそのアプリを消しますか
 background: I-5 で、up からアプリを登録する機能を削除します。登録は Codemagic の Web 画面で行い、そのアプリの ID を .env.<環境> の CODEMAGIC_APP_ID に利用者が書く形にします。いまの down は、変数グループを消したあとにアプリも消し、CODEMAGIC_APP_ID の行も消します(REQ-021)。このままだと、down のあとで up しても動きません。利用者が Web 画面でアプリを作り直し、ID を書き直す必要があります。
 intent: down でアプリを消すかどうかを決め、REQ-021 の down の記述を直したい
@@ -21,6 +21,12 @@ asked_by:
   kind: agent
   name: claude-code
   session: e0e3b51f-8031-4a81-86e6-49ee734f987f
+thread:
+- at: 2026-11-11T00:11:47.129713+09:00
+  by:
+    kind: system
+    name: tm
+  text: '引き継ぎ: 出したエージェント（claude-code）が動いていないので、依頼 I-5 のエージェントに引き継ぎました'
 answer:
   text: これを削除して下さい
   kind: user
@@ -29,6 +35,22 @@ answer:
     name: Yusuke Ishikawa
   at: 2026-10-30T23:52:40.669906+09:00
   confirmed: true
+outcome:
+  note: |-
+    down はアプリを消さず、変数グループだけを消すようにした。アプリと .env の CODEMAGIC_APP_ID の行は残るので、down のあとの up で同じアプリにグループが戻る(T-8)
+    仕様 REQ-021・DES-022・AC-021 の down の記述と、codemagic-smoke.sh の down の確かめも合わせた
+  files:
+  - crates/wrangler-compose/src/codemagic.rs
+  - crates/wrangler-compose/src/remote.rs
+  - docs/wrangler-compose/requirements/write.html
+  - docs/wrangler-compose/detail/d03-remote.html
+  - docs/wrangler-compose/requirements/acceptance.html
+  - crates/wrangler-compose/tests/codemagic-smoke.sh
+  at: 2026-11-11T00:19:03.102008+09:00
+  by:
+    kind: agent
+    name: 依頼のエージェント
+    session: 95c0c6c4-c0fd-4a8c-8471-7dbcb51a6bd3
 created_at: 2026-10-30T23:50:17.579739+09:00
-updated_at: 2026-10-30T23:52:40.669907+09:00
-rev: 2
+updated_at: 2026-11-11T00:19:03.102008+09:00
+rev: 4
