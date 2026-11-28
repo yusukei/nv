@@ -1,0 +1,20 @@
+rules_version: 2
+id: I-7
+words: |-
+  このツールの中でもwrangler-composeの重要性が上がっています。
+  開発において必須になっているのですが、nvへの依存を疎結合にした方がよと思い始めています。
+  (レビューの結果、どこまで疎結合にするかを「(a) nv が無い環境でも使う / (b) nv を直したときに壊れないようにする / (c) 将来、別々に配れるようにする」から選んでもらい、利用者の答えは「c」)
+title: wrangler-compose の nv への依存を疎結合にし、別々に配れるようにする
+said_at: 2026-11-28T17:09:40.823223+09:00
+via: conversation
+recorded_by:
+  kind: agent
+  name: エージェント
+log:
+- at: 2026-11-28T17:09:40.833805+09:00
+  by:
+    kind: agent
+    name: エージェント
+  text: '題を付けました: wrangler-compose の nv への依存を疎結合にし、別々に配れるようにする'
+updated_at: 2026-11-28T17:09:40.833806+09:00
+rev: 2

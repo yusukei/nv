@@ -10,7 +10,7 @@
 <section class="section"><h2>設計</h2>
 <article class="item" id="des-001"><h3><span class="id">DES-001</span>作りの全体 <span class="refs"><a href="../requirements/tool.html#req-009">REQ-009</a></span></h3>
 <ul>
-  <li>Rust の 1 つのワークスペースに、実行ファイルごとのクレート <code>crates/nv</code> と <code>crates/wrangler-compose</code> を置く。2 つは互いのコードに頼らない(要求の境目のとおり)。nv が wrangler-compose について知るのは、実行ファイルの名前とスキルの中身だけ</li>
+  <li>Rust の 1 つのワークスペースに、実行ファイルごとのクレート <code>crates/nv</code> と <code>crates/wrangler-compose</code> と、2 つが共有するクレート <code>crates/tooldist</code>(取得・検証値の照合・self update・スキルの入れ外し)を置く。nv と wrangler-compose は互いのコードに頼らない(要求の境目のとおり)。nv が wrangler-compose について知るのは、実行ファイルの名前とスキルの中身だけ。wrangler-compose が nv について知るのは、REQ-013 の動きだけ</li>
   <li>Rust の最低の版は 1.89(<code>File::lock</code> を使うため)</li>
   <li>頼るクレート: <code>clap</code>(引数)、<code>ureq</code> 3(HTTP。TLS は rustls)、<code>sha2</code>、<code>flate2</code>+<code>tar</code>(<code>.tar.gz</code>)、<code>zip</code>(Windows)、<code>serde_json</code>(ロックファイル)</li>
   <li>却下: <code>reqwest</code>(非同期の実行環境を抱え、実行ファイルが大きくなる。nv の取得は 1 本ずつで足りる)</li>

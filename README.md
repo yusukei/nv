@@ -5,17 +5,18 @@ Node・npm を uv のように扱う `nv` と、Cloudflare Workers の環境を 
 | コマンド | 受け持つもの | 持たないもの | 要求仕様 |
 |---|---|---|---|
 | `nv` | Node・npm を uv のように扱う(Node の版の固定と取得、`sync`・`run`・`x`、スキル、`self update`) | Cloudflare に触れること・Wrangler を動かすこと | [docs/nv](docs/nv/requirements/index.html) |
-| `wrangler-compose` | 手元で開発した Workers のサービス群を docker compose のように動かし、リモートへ展開する(`--env <環境名> up / build / down [--purge] / ps / logs / backup / restore`)。その環境を使うアプリの Codemagic への登録と、ビルドに要る値の登録も行う | Node・npm の取得と版のこと | [docs/wrangler-compose](docs/wrangler-compose/requirements/index.html) |
+| `wrangler-compose` | 手元で開発した Workers のサービス群を docker compose のように動かし、リモートへ展開する(`--env <環境名> up / build / down [--purge] / ps / logs / backup / restore`)。その環境を使うアプリの Codemagic に、ビルドに要る値も入れる | Node・npm の取得と版のこと | [docs/wrangler-compose](docs/wrangler-compose/requirements/index.html) |
 
 ## 2 つの境目
 
-- wrangler-compose は、Wrangler を必ず `nv run wrangler …` で動かす。Wrangler の版はプロジェクトの `package-lock.json`、Node の版はプロジェクトの `.node-version` が決める
-- nv は Wrangler を使わないプロジェクトでも単独で使える
-- 更新(`nv self update`)とエージェント用のスキル(`nv install skill`)は nv が 2 つ分まとめて受け持つ
+- wrangler-compose は、nv があれば Wrangler を `nv run wrangler …` で動かし(Node の版はプロジェクトの `.node-version` が決める)、無ければ手元の `node`・`npm` で動かす。どちらでも Wrangler の版はプロジェクトの `package-lock.json` が決め、依存はロックファイルのとおりに道具がそろえる
+- nv は Wrangler を使わないプロジェクトでも単独で使える。wrangler-compose も nv 無しで使える
+- 2 つは同じ版で同じ Release に載る。更新(`self update`)とエージェント用のスキル(`install skill`)はどちらからでも打て、同じフォルダにあるもう一方も同じ版にする
+- wrangler-compose が nv に頼る動き(`nv run`・`nv --version`)は nv の要求仕様の REQ-013 に書き、`crates/nv/tests/wrangler-compose-contract.sh` で確かめる
 
 ## 導入
 
-Release から OS に合う `nv` と `wrangler-compose` を取り、同じフォルダ(下の例では `~/.local/bin`)に置く。インストーラも PATH の書き換えも要らない(PATH に入れるかは自分で決める)。wrangler-compose を使わないなら `nv` だけでよい。
+Release から OS に合う `nv` と `wrangler-compose` を取り、同じフォルダ(下の例では `~/.local/bin`)に置く。インストーラも PATH の書き換えも要らない(PATH に入れるかは自分で決める)。wrangler-compose を使わないなら `nv` だけでよい。wrangler-compose だけを使うこともでき(下の例の `for b in nv wrangler-compose` を `for b in wrangler-compose` にする)、そのときは手元の Node(`node`・`npm`)を使う。
 
 macOS はブラウザで取ると隔離の印が付いて止められるので、どの OS もコマンドで取る。
 
@@ -49,7 +50,7 @@ $R = "https://github.com/yusukei/nv/releases/latest/download"; $D = "$HOME\.loca
 ~/.local/bin/nv --version
 ```
 
-Windows は `& "$HOME\.local\bin\nv.exe" --version`。以後の更新は `nv self update`(同じフォルダの wrangler-compose も同じ版になる)。
+Windows は `& "$HOME\.local\bin\nv.exe" --version`。以後の更新は `nv self update` か `wrangler-compose self update`(同じフォルダのもう一方も同じ版になる)。
 
 ## nv の使い方
 
@@ -70,7 +71,7 @@ nv のものはすべて `~/.nv` の下に置く(Node・npm のキャッシュ�
 
 ## wrangler-compose の使い方
 
-nv と同じフォルダに置く(上の「導入」)。Wrangler はプロジェクトの依存に入れておく(`nv run npm install --save-dev wrangler@<版>`、4.149.0 以上)。
+nv と同じフォルダか PATH に nv があれば nv で、無ければ PATH の `node`・`npm` で動かす(上の「導入」)。Wrangler はプロジェクトの依存に入れておく(`nv run npm install --save-dev wrangler@<版>`、nv が無ければ `npm install --save-dev wrangler@<版>`。4.149.0 以上)。エージェントのスキルは `wrangler-compose install skill` でも入る。
 
 プロジェクトの一番上に `wrangler-compose.yaml` を 1 つ置き(展開用のフォルダに分けるなら、そこに置いて `context: ../app` のように Wrangler の入った `package.json` のフォルダを書く)、docker compose と同じ形でサービス(`type: worker / d1 / r2 / kv / queue / codemagic`)を並べる。環境ごとの違いは `${変数}` だけで書き、値は環境変数か `.env.<環境名>`(git に入れない)から入る。R2 のバケットの S3 互換の接続先は、道具が `${WC_R2_<サービス>_S3}` として手元・リモートそれぞれの値を入れる(Worker の `environment` で使う)。手元の S3 互換の API の鍵は、プロジェクトごとの乱数で道具が作り(`.wrangler/compose/local/s3-keys.json`)、Worker の `secrets` に `${WC_R2_<サービス>_S3_KEY}`・`${WC_R2_<サービス>_S3_SECRET}` で渡す(リモートは `${R2_KEY:-${WC_R2_<サービス>_S3_KEY}}` のように自分の鍵を `.env.<環境>` に書く)。例は [tests/fixture](crates/wrangler-compose/tests/fixture/wrangler-compose.yaml)。Worker の静的なファイルは `assets: ./site` とフォルダを書くか、配り方も決めるなら `assets: { directory: ./site, not_found_handling: single-page-application, run_worker_first: ["/api/*"], binding: ASSETS }` のように Wrangler の `assets` と同じ名前で書く(SPA のクライアント側の道に `index.html` が返る。例は [tests/fixture-assets](crates/wrangler-compose/tests/fixture-assets/wrangler-compose.yaml))。
 
@@ -103,4 +104,4 @@ wrangler-compose --env staging down
 
 ## 進め方
 
-仕様書は HTML で、ブラウザで [docs/index.html](docs/index.html) を開いて読む。要求仕様と受け入れ条件(`docs/<コマンド>/requirements/`)を決めてから、設計とコードに入る。nv から作る(wrangler-compose は nv に頼る)。
+仕様書は HTML で、ブラウザで [docs/index.html](docs/index.html) を開いて読む。要求仕様と受け入れ条件(`docs/<コマンド>/requirements/`)を決めてから、設計とコードに入る。wrangler-compose が nv に頼るのは、nv の REQ-013 の動きだけ。

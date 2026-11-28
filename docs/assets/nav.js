@@ -47,7 +47,7 @@
           ["d01-read.html", "D01. compose ファイルを読み、設定を作る"],
           ["d02-local.html", "D02. build と手元の up"],
           ["d03-remote.html", "D03. リモートの up"],
-          ["d04-ops.html", "D04. down・ps・logs・backup・restore・dry-run"],
+          ["d04-ops.html", "D04. down・ps・logs・backup・restore・dry-run・self update"],
           ["d05-test.html", "D05. 引き継ぎ・試験・確かめていないこと"]
         ] },
       { label: "参考", items: [

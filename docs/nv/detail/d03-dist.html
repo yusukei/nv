@@ -9,9 +9,10 @@
 
 <section class="section"><h2>設計</h2><article class="item" id="des-009"><h3><span class="id">DES-009</span>エージェント用のスキル <span class="refs"><a href="../requirements/tool.html#req-008">REQ-008</a></span></h3>
 <ul>
-  <li>スキルの中身(<code>SKILL.md</code>)は、nv の実行ファイルに埋め込む(<code>include_str!</code>)。nv の版とスキルの中身が必ず一致する</li>
+  <li>スキルの中身(<code>SKILL.md</code>)は、nv の実行ファイルに埋め込む(<code>include_str!</code>)。nv の版とスキルの中身が必ず一致する。wrangler-compose のスキルの中身は <code>crates/wrangler-compose/skill/SKILL.md</code> にあり、wrangler-compose も同じものを埋め込む</li>
+  <li>入れる・消す処理は共有のクレート <code>crates/tooldist</code> に置く。wrangler-compose の <code>install skill</code>・<code>uninstall skill</code> も同じ処理・同じ印を使う(wrangler-compose の DES-025)。印の中身は、入れた道具の名前と版(<code>nv 0.1.22</code> など)</li>
   <li>スキルは 2 つ: <code>nv</code> と <code>wrangler-compose</code>。入れる先は <code>~/.agents/skills/&lt;名前&gt;/</code>(常に)と <code>~/.claude/skills/&lt;名前&gt;/</code>(<code>~/.claude</code> があるときだけ)</li>
-  <li>nv が入れたことの印として、各フォルダに <code>.nv-managed</code>(入れた nv の版)を置く。<code>uninstall skill</code> は印のあるフォルダだけを消す。入れる先に印の無い同じ名前のフォルダがあれば、上書きせずにそのことを示す(利用者が自分で置いたものを壊さない)</li>
+  <li>nv(か wrangler-compose)が入れたことの印として、各フォルダに <code>.nv-managed</code> を置く。<code>uninstall skill</code> は印のあるフォルダだけを消す。入れる先に印の無い同じ名前のフォルダがあれば、上書きせずにそのことを示す(利用者が自分で置いたものを壊さない)</li>
   <li>入れるときは、<code>tmp/</code> に作ってから付け替える(2 回打っても 1 つ)</li>
   <li>成り立たない場合: Codex が置き場を変えたら、入れても効かない。置き場は 1 か所の定数にして、変わったら nv の版を上げて直す</li>
 </ul>
@@ -42,6 +43,7 @@
   <li>入れ替え: いまのファイルを <code>&lt;名前&gt;.old</code> へ名前を付け替え、取ったものを本来の名前へ付け替える(Windows でも、動いている実行ファイルの名前の付け替えはできる)。2 つ目の付け替えに失敗したら、<code>.old</code> を戻す</li>
   <li>新しい nv を <code>nv install skill --if-installed</code>(内部の引数)で起こし、印のあるスキルだけを新しい中身で入れ直す(古い nv は新しいスキルの中身を持たないため)</li>
   <li>nv は起動のたびに、自分のフォルダの <code>.old</code> を消す(Windows では入れ替えたときに消せないため)</li>
+  <li>この手順は共有のクレート <code>crates/tooldist</code> に置き、<code>wrangler-compose self update</code> も同じ手順を使う(wrangler-compose の DES-025)。どちらから打っても、同じフォルダにあるもう一方も入れ替える</li>
 </ol>
 <ul>
   <li>却下: GitHub の API(<code>/repos/…/releases/latest</code>)で版を調べる(認証の無い呼び出しの回数制限があり、プロキシの網で別の口が要る。<code>latest/download</code> なら資産と同じ口で済む)</li>
@@ -59,8 +61,9 @@
   <li>nv 自身が止まったときの終了コードは 2。動かしたコマンドの終了コードはそのまま返す</li>
 </ul>
 </article>
-<article class="item" id="des-013"><h3><span class="id">DES-013</span>試験</h3>
+<article class="item" id="des-013"><h3><span class="id">DES-013</span>試験 <span class="refs"><a href="../requirements/tool.html#req-013">REQ-013</a></span></h3>
 <ul>
+  <li>wrangler-compose が頼る動き(REQ-013): <code>crates/nv/tests/wrangler-compose-contract.sh</code> が AC-013 を確かめる(名前で wrangler-compose が頼る動きと分かる)。nv の <code>run</code> や版の出し方を変えたら、これと wrangler-compose の <code>tests/runner-smoke.sh</code> を回す</li>
   <li>単体の試験: 版の読み取り、<code>SHASUMS256.txt</code> の照合、ロックファイルの <code>bin</code> の引き方、入口が JavaScript かの見分け</li>
   <li>AC-002・AC-010 の検証値が合わない側は、単体の試験(照合)で確かめる。本物の取り先での取得は手元の PC で確かめる(<code>NV_HOME</code> を一時のフォルダにして実行ファイルを動かす)</li>
   <li>試験は手元の PC で回す。GitHub Actions はタグを push したときのリリースのビルドだけで、main への push では何も回さない(資源を使いすぎないため。利用者の決定 2026-10-14)。エージェントの振る舞い(AC-008 の 3 回)は手で確かめる</li>

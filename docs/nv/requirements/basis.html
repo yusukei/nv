@@ -13,7 +13,8 @@
   <li>uv のスタイルで使う(別の版の管理の道具(fnm など)を入れさせない)</li>
   <li>wrangler-compose とは別の道具として作る。同じリポジトリに置く</li>
   <li>Cloudflare に触れず、Wrangler を自分で動かさない(Wrangler を使わないプロジェクトでも使える)。wrangler-compose は、一緒に配る実行ファイルとスキルとしてだけ扱う</li>
-  <li>個人の道具として wrangler-compose と 1 つのリポジトリにまとめ、更新(<code>self update</code>)とエージェント用のスキル(<code>install skill</code>)は nv に寄せる。nv が wrangler-compose の分も扱う</li>
+  <li>個人の道具として wrangler-compose と 1 つのリポジトリにまとめ、nv の更新(<code>self update</code>)とエージェント用のスキル(<code>install skill</code>)は、同じフォルダの wrangler-compose の分も扱う。wrangler-compose も、自分の更新とスキルを自分で扱える(利用者の決定 2026-11-28。wrangler-compose の I-7。nv に寄せていたのを改める)</li>
+  <li>wrangler-compose は nv が無くても動く。nv は、wrangler-compose が頼る動き(REQ-013)を、wrangler-compose と一緒にしか変えない(利用者の決定 2026-11-28。wrangler-compose の I-7)</li>
   <li>エージェント用のスキルは Claude Code と Codex に、利用者全体へ入れる。Codex 向けは共有の置き場 <code>~/.agents/skills/</code> に常に入れる</li>
   <li>nv が利用者ごとに持つものは <code>~/.nv</code> の下に置き、Node と道具の置き場は <code>~/.nv/cache</code> に統一する(OS ごとに置き場所を変えない)</li>
   <li>nv が動かす npm のキャッシュも <code>~/.nv/cache/npm</code> に置き、利用者がほかで使う npm のキャッシュ(<code>~/.npm</code> など)と分け合わない(uv がパッケージのキャッシュを自分で持つのと同じ考え方)</li>

@@ -7,8 +7,8 @@ mod cf;
 mod codemagic;
 mod compose;
 mod configs;
-mod containers;
 mod confirm;
+mod containers;
 mod ctx;
 mod data;
 mod dotenv;
@@ -19,6 +19,7 @@ mod interrupt;
 mod local;
 mod r2proxy;
 mod remote;
+mod runner;
 mod s3sig;
 
 use anyhow::{Result, bail};
@@ -92,7 +93,55 @@ enum Cmd {
         /// Backup folder (the one holding manifest.json)
         from: PathBuf,
     },
+    /// Install the agent skill (Claude Code, Codex) for wrangler-compose
+    Install {
+        #[command(subcommand)]
+        what: InstallWhat,
+    },
+    /// Remove the agent skill for wrangler-compose
+    Uninstall {
+        #[command(subcommand)]
+        what: UninstallWhat,
+    },
+    /// Manage wrangler-compose itself
+    #[command(name = "self")]
+    Myself {
+        #[command(subcommand)]
+        command: SelfCmd,
+    },
 }
+
+#[derive(Subcommand)]
+enum InstallWhat {
+    /// Install the skill user-wide
+    Skill {
+        /// Only refresh a skill installed before
+        #[arg(long, hide = true)]
+        if_installed: bool,
+    },
+}
+
+#[derive(Subcommand)]
+enum UninstallWhat {
+    /// Remove the skill
+    Skill,
+}
+
+#[derive(Subcommand)]
+enum SelfCmd {
+    /// Replace wrangler-compose (and nv next to it) with the latest release
+    Update {
+        /// Only report whether a newer version exists
+        #[arg(long)]
+        check: bool,
+    },
+}
+
+/// The skill, shared with nv's `install skill` (DES-025).
+const SKILLS: &[tooldist::skill::Skill] = &[tooldist::skill::Skill {
+    name: "wrangler-compose",
+    body: include_str!("../skill/SKILL.md"),
+}];
 
 /// Japanese `--help` (REQ-019), same approach as nv.
 const JA_ABOUT: &[(&str, &str)] = &[
@@ -119,6 +168,18 @@ const JA_ABOUT: &[(&str, &str)] = &[
         "D1・R2・KV の中身を <書き出し先>/<環境>/<日時>/ にバックアップする(既定は ./backups)",
     ),
     ("restore", "バックアップの中身を環境に戻す"),
+    (
+        "install",
+        "エージェント(Claude Code・Codex)に wrangler-compose のスキルを入れる",
+    ),
+    ("install skill", "利用者全体にスキルを入れる"),
+    ("uninstall", "wrangler-compose のスキルを消す"),
+    ("uninstall skill", "wrangler-compose のスキルを消す"),
+    ("self", "wrangler-compose 自身を管理する"),
+    (
+        "self update",
+        "wrangler-compose(と同じフォルダの nv)を最新の Release に入れ替える",
+    ),
 ];
 const JA_ARGS: &[(&str, &str, &str)] = &[
     (
@@ -158,6 +219,7 @@ const JA_ARGS: &[(&str, &str, &str)] = &[
     ("logs", "services", "出すサービス(既定はすべて)"),
     ("backup", "dest", "書き出し先"),
     ("restore", "drop", "先にいまの中身を消す"),
+    ("self update", "check", "新しい版があるかだけを示す"),
     (
         "restore",
         "from",
@@ -237,6 +299,7 @@ fn parse_cli() -> Cli {
 }
 
 fn main() {
+    tooldist::init("wrangler-compose", env!("CARGO_PKG_VERSION"), i18n::is_ja());
     let cli = parse_cli();
     interrupt::install();
     if let Err(e) = dispatch(cli) {
@@ -246,6 +309,20 @@ fn main() {
 }
 
 fn dispatch(cli: Cli) -> Result<()> {
+    tooldist::selfupdate::clean_old();
+    // These need neither a compose file nor an environment (DES-025).
+    match cli.command {
+        Cmd::Install {
+            what: InstallWhat::Skill { if_installed },
+        } => return tooldist::skill::install(SKILLS, if_installed),
+        Cmd::Uninstall {
+            what: UninstallWhat::Skill,
+        } => return tooldist::skill::uninstall(SKILLS),
+        Cmd::Myself {
+            command: SelfCmd::Update { check },
+        } => return tooldist::selfupdate::update(check),
+        _ => {}
+    }
     let env = cli.env.or_else(|| {
         std::env::var("CLOUDFLARE_ENV")
             .ok()
@@ -302,6 +379,7 @@ fn dispatch(cli: Cli) -> Result<()> {
         (Cmd::Logs { follow, services }, false) => remote::logs(&ctx, follow, &services),
         (Cmd::Backup { dest }, _) => local::backup(&ctx, dest),
         (Cmd::Restore { drop, from }, _) => local::restore(&ctx, &from, drop),
+        (Cmd::Install { .. } | Cmd::Uninstall { .. } | Cmd::Myself { .. }, _) => unreachable!(),
     }
 }
 

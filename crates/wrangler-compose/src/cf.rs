@@ -68,10 +68,13 @@ impl Cf {
         let json = text.find('{').map(|i| &text[i..]).unwrap_or("");
         let v: Value = match serde_json::from_str(json) {
             Ok(v) if out.status.success() => v,
-            _ => bail!(crate::tr!(
-                "Cloudflare にログインしていません。一度だけ `nv run wrangler login` を打ってください(何もしていません)",
-                "not logged in to Cloudflare; run `nv run wrangler login` once (nothing was done)"
-            )),
+            _ => {
+                let login = ctx.runner.hint_wrangler("login");
+                bail!(crate::tr!(
+                    "Cloudflare にログインしていません。一度だけ `{login}` を打ってください(何もしていません)",
+                    "not logged in to Cloudflare; run `{login}` once (nothing was done)"
+                ))
+            }
         };
         let auth = match v["type"].as_str() {
             Some("api_key") => Auth::Key {

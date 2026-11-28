@@ -112,6 +112,15 @@
   <li>依存に無いパッケージを <code>nv remove</code> すると、何も変わらずに止まる</li>
 </ul>
 </article>
+<article class="item" id="ac-013"><h3><span class="id">AC-013</span>wrangler-compose が頼る動き <span class="refs"><a href="tool.html#req-013">REQ-013</a></span></h3>
+<ul>
+  <li>ロックファイルと違う依存(入っていない・版が違う)のあるプロジェクトで <code>nv run node -e 0</code> を打つと、ロックファイルのとおりにそろってから動く。続けてもう一度打つと、そろえ直さずに動く</li>
+  <li><code>nv run node -e "process.stdout.write('x')"</code> の標準出力は <code>x</code> だけで、nv の出力は標準エラーに出る</li>
+  <li><code>nv run node -e "process.exit(3)"</code> の終了コードは 3</li>
+  <li><code>nv --version</code> の標準出力は <code>nv &lt;版&gt;</code> の 1 行</li>
+  <li>この 4 つは nv の試験にあり、名前で wrangler-compose が頼る動きと分かる</li>
+</ul>
+</article>
 </section>
 
 <div class="footer" id="pager"></div>

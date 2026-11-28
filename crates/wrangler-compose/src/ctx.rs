@@ -2,6 +2,7 @@
 //! file, the folder for what the tool makes, and how Wrangler is run.
 
 use crate::compose::{self, Compose};
+use crate::runner::Runner;
 use anyhow::{Context, Result, anyhow, bail};
 use serde_json::Value;
 use std::ffi::OsStr;
@@ -19,7 +20,8 @@ pub struct Ctx {
     pub compose: Compose,
     /// The project's Wrangler version (part of what decides a bundle).
     pub wrangler_version: String,
-    nv: PathBuf,
+    /// What starts Node and Wrangler (DES-024).
+    pub runner: Runner,
 }
 
 impl Ctx {
@@ -41,15 +43,19 @@ impl Ctx {
         let cwd = std::env::current_dir()?;
         let file = compose::find(&cwd)?;
         let compose = compose::load(&file, env)?;
-        let nv = nv_path()?;
+        let runner = Runner::find()?;
         let mut ctx = Ctx {
             env: env.to_string(),
             local: env == "local",
             dry_run,
             compose,
             wrangler_version: String::new(),
-            nv,
+            runner,
         };
+        // nv puts the dependencies in itself; node needs it done (REQ-016).
+        if !ctx.runner.syncs_itself() {
+            ctx.sync(ctx.project())?;
+        }
         ctx.wrangler_version = ctx.check_wrangler()?;
         Ok(ctx)
     }
@@ -74,33 +80,37 @@ impl Ctx {
         self.tool_dir().join(&self.env)
     }
 
-    /// `nv run wrangler <args>` in the project folder, with an empty stdin so
-    /// Wrangler never prompts nor writes back into config files.
+    /// The project's Wrangler with <args> in the project folder (DES-024),
+    /// with an empty stdin so Wrangler never prompts nor writes back into
+    /// config files.
     pub fn wrangler<I, S>(&self, args: I) -> Command
     where
         I: IntoIterator<Item = S>,
         S: AsRef<OsStr>,
     {
-        let mut cmd = Command::new(&self.nv);
-        cmd.args(["run", "wrangler"]).args(args);
+        let mut cmd = self.runner.wrangler(self.project(), args);
         // Nothing about the project leaves the machine but what the
         // operation itself sends (REQ-006).
-        cmd.current_dir(self.project())
-            .stdin(Stdio::null())
+        cmd.stdin(Stdio::null())
             .env("WRANGLER_SEND_METRICS", "false");
         cmd
     }
 
-    /// `nv run node -e <script> <args>` in the project folder.
+    /// `node -e <script> <args>` in the project folder (DES-024).
     pub fn node_script<I, S>(&self, script: &str, args: I) -> Command
     where
         I: IntoIterator<Item = S>,
         S: AsRef<OsStr>,
     {
-        let mut cmd = Command::new(&self.nv);
-        cmd.args(["run", "node", "-e", script]).args(args);
-        cmd.current_dir(self.project()).stdin(Stdio::null());
+        let mut cmd = self.runner.node(self.project(), ["-e", script]);
+        cmd.args(args).stdin(Stdio::null());
         cmd
+    }
+
+    /// Put `folder`'s dependencies in as its package-lock.json says, when
+    /// they differ (DES-024).
+    pub fn sync(&self, folder: &Path) -> Result<()> {
+        self.runner.sync(folder, &self.tool_dir().join("locks"))
     }
 
     /// Run a node script and read the JSON it prints after `@@WC@@`.
@@ -113,15 +123,16 @@ impl Ctx {
             .node_script(script, args)
             .stderr(Stdio::inherit())
             .output()
-            .context(crate::tr!("nv を起動できません", "cannot start nv"))?;
+            .context(crate::tr!("Node を起動できません", "cannot start Node"))?;
         let text = String::from_utf8_lossy(&out.stdout);
         let json = text
             .rsplit_once("@@WC@@")
             .map(|(_, j)| j.trim())
             .ok_or_else(|| {
+                let hint = self.runner.hint_npm("install --save-dev wrangler@latest");
                 anyhow!(crate::tr!(
-                    "Wrangler を読めません。compose ファイルのあるフォルダ(context を書いたならそのフォルダ)の package.json に wrangler がありますか(`nv run npm install --save-dev wrangler@<版>`)",
-                    "cannot load Wrangler; is wrangler in the package.json next to the compose file (or in the context folder)? (`nv run npm install --save-dev wrangler@<version>`)"
+                    "Wrangler を読めません。compose ファイルのあるフォルダ(context を書いたならそのフォルダ)の package.json に wrangler がありますか(`{hint}`)",
+                    "cannot load Wrangler; is wrangler in the package.json next to the compose file (or in the context folder)? (`{hint}`)"
                 ))
             })?;
         let v: Value = serde_json::from_str(json).context(crate::tr!(
@@ -136,11 +147,18 @@ impl Ctx {
 
     fn check_wrangler(&self) -> Result<String> {
         let v = self.node_json(VERSION_JS, std::iter::empty::<&str>())?;
+        let hint = self.runner.hint_npm("install --save-dev wrangler@latest");
+        if v["missing"].as_bool() == Some(true) {
+            bail!(crate::tr!(
+                "compose ファイルのあるフォルダ(context を書いたならそのフォルダ)に wrangler が入っていません(`{hint}`)",
+                "wrangler is not installed next to the compose file or in its context folder (`{hint}`)"
+            ));
+        }
         let version = v["version"].as_str().unwrap_or("0.0.0");
         if parse_version(version) < MIN_WRANGLER {
             bail!(crate::tr!(
-                "Wrangler {version} は古すぎます。{}.{}.{} 以上を入れてください(`nv run npm install --save-dev wrangler@latest`)",
-                "Wrangler {version} is too old; install {}.{}.{} or newer (`nv run npm install --save-dev wrangler@latest`)",
+                "Wrangler {version} は古すぎます。{}.{}.{} 以上を入れてください(`{hint}`)",
+                "Wrangler {version} is too old; install {}.{}.{} or newer (`{hint}`)",
                 MIN_WRANGLER.0,
                 MIN_WRANGLER.1,
                 MIN_WRANGLER.2
@@ -155,33 +173,9 @@ const path = require("path");
 const req = require("module").createRequire(path.join(process.cwd(), "package.json"));
 let out;
 try { out = { version: req("wrangler/package.json").version }; }
-catch (e) { out = { error: "wrangler is not installed next to the compose file or in its context folder (`nv run npm install --save-dev wrangler@latest`)" }; }
+catch (e) { out = { missing: true }; }
 process.stdout.write("\n@@WC@@" + JSON.stringify(out) + "\n");
 "#;
-
-fn nv_path() -> Result<PathBuf> {
-    if let Some(p) = std::env::var_os("WRANGLER_COMPOSE_NV") {
-        // For tests: run with a specific nv.
-        return Ok(PathBuf::from(p));
-    }
-    let me = std::env::current_exe().context(crate::tr!(
-        "wrangler-compose の実行ファイルが見つかりません",
-        "cannot find the wrangler-compose executable"
-    ))?;
-    let me = std::fs::canonicalize(&me).unwrap_or(me);
-    let nv = me
-        .parent()
-        .ok_or_else(|| anyhow!("{}", me.display()))?
-        .join(format!("nv{}", std::env::consts::EXE_SUFFIX));
-    if !nv.is_file() {
-        bail!(crate::tr!(
-            "wrangler-compose と同じフォルダに nv がありません({})。同じ Release の nv をそのフォルダに置いてください",
-            "nv was not found next to wrangler-compose ({}); download nv from the same release into that folder",
-            nv.display()
-        ));
-    }
-    Ok(nv)
-}
 
 fn parse_version(s: &str) -> (u64, u64, u64) {
     let mut it = s.split(['.', '-']).map(|p| p.parse::<u64>().unwrap_or(0));

@@ -1,0 +1,56 @@
+id: T-10
+title: wrangler-compose の nv への依存を疎結合にする(要求仕様から配布まで)
+state: doing
+criteria:
+- id: C-1
+  text: wrangler-compose を、nv とは別に入れて使い始められる
+  state: open
+- id: C-2
+  text: wrangler-compose だけを新しい版に更新できる
+  state: open
+- id: C-3
+  text: nv を直しても、wrangler-compose が気づかないうちに壊れない(頼っている nv の動きが仕様に書かれ、試験で確かめられる)
+  state: open
+- id: C-4
+  text: いま nv と wrangler-compose を同じフォルダに入れている人は、いままでどおり使え、nv self update で更新できる
+  state: open
+request: I-7
+now:
+  blocked: なし
+  next: 'Q-14・Q-15 の答えを見て、docs/wrangler-compose/requirements と docs/nv の要求仕様から直す。直す場所の目安: ctx.rs(起動役)・build.rs sync_deps(nv run node -e 0 の副作用に頼る)・cf.rs/ctx.rs の案内文・i18n.rs NV_LANG・selfupdate.rs TOOLS・skill.rs・release.yml'
+  at: 2026-11-28T17:10:49.557868+09:00
+  by:
+    kind: agent
+    name: エージェント
+log:
+- at: 2026-11-28T17:10:46.059321+09:00
+  by:
+    kind: agent
+    name: エージェント
+  text: 取りかかりました
+- at: 2026-11-28T17:10:46.211083+09:00
+  by:
+    kind: agent
+    name: エージェント
+  text: '保留にしました: nv が無いときの動き(Q-14)と、版・更新の分け方(Q-15)の答えを待つ。答えで要求仕様の範囲が変わる（Q-14 を待つ）'
+- at: 2026-11-28T17:16:44.521043+09:00
+  by:
+    kind: agent
+    name: エージェント
+  text: 保留を解きました（取りかかった状態に戻しました）
+- at: 2026-11-28T17:19:58.419410+09:00
+  by:
+    kind: agent
+    name: エージェント
+  text: '保留にしました: 要求仕様の案の承認(Q-16)と、I-5 の未コミットの変更の扱い(Q-17)の答えを待つ（Q-16 を待つ）'
+- at: 2026-11-28T21:05:28.960304+09:00
+  by:
+    kind: agent
+    name: エージェント
+  text: 保留を解きました（取りかかった状態に戻しました）
+created_by:
+  kind: agent
+  name: エージェント
+created_at: 2026-11-28T17:10:39.463531+09:00
+updated_at: 2026-11-28T21:05:28.960305+09:00
+rev: 7

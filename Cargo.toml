@@ -1,9 +1,9 @@
 [workspace]
 resolver = "2"
-members = ["crates/nv", "crates/wrangler-compose"]
+members = ["crates/nv", "crates/tooldist", "crates/wrangler-compose"]
 
 [workspace.package]
-version = "0.1.21"
+version = "0.1.22"
 edition = "2024"
 rust-version = "1.89"
 license = "MIT"

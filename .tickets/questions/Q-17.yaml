@@ -1,0 +1,39 @@
+id: Q-17
+state: resolved
+question: まだコミットしていない I-5 の変更を、今回の作業より先にコミットしてよいですか
+background: Codemagic のアプリ登録をやめた I-5 の変更(codemagic.rs・remote.rs・仕様書など 30 ファイル)が、作業フォルダにコミットされずに残っています。I-5 の報告にも「commit・新しい版の配布・手元の更新はしていない」とあります。今回の変更も同じ仕様書のファイル(basis.html・common.html・acceptance.html)を直しているので、このままでは 2 つの変更が混ざります。また、今回の版を配ると、I-5 の変更も一緒に配られます。
+intent: I-5 と I-7 の変更を、別々のコミットに分けておきたい
+options:
+- key: a
+  label: 先に I-5 の変更だけをコミットする
+  effect: I-5 の変更を 1 つのコミットにまとめ(今回直した箇所は含めません)、そのあと今回の作業を別のコミットにします。あとから片方だけを戻せます。配る版(0.1.22)には両方が入ります。
+- key: b
+  label: まとめて最後に 1 つのコミットにする
+  effect: 手間は減りますが、I-5 と I-7 の変更が 1 つに混ざり、片方だけを戻すことができなくなります。
+recommend: a
+why: I-5 は試験まで済んでいて、コミットだけが残っています。分けておけば、どちらかに問題が出たときに片方だけを戻せます。
+docs:
+- path: .tickets/requests/I-5.yaml
+  quote: 'まだのこと: commit・新しい版の配布・手元の更新(nv self update)はしていない。'
+request: I-7
+asked_by:
+  kind: agent
+  name: エージェント
+answer:
+  option: a
+  kind: proxy
+  by:
+    kind: agent
+    name: エージェント
+  quote: はい。進めてください。
+  at: 2026-11-28T21:05:28.818385+09:00
+  confirmed: true
+outcome:
+  note: I-5 の変更だけを先にコミットした(149546b)。I-7 の変更は別のコミットにする
+  at: 2026-11-28T21:07:17.701363+09:00
+  by:
+    kind: agent
+    name: エージェント
+created_at: 2026-11-28T17:19:58.290166+09:00
+updated_at: 2026-11-28T21:07:17.701365+09:00
+rev: 3

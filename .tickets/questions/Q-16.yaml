@@ -1,0 +1,43 @@
+id: Q-16
+state: answered
+question: nv への依存を疎結合にする要求仕様と受け入れ条件の案で、設計と実装に進んでよいですか
+background: Q-14(nv は任意)と Q-15(版は一つのまま、wrangler-compose にも更新とスキルのコマンドを足す)の答えに沿って、要求仕様の案を書きました。中身は次のとおりです。(1) Node と Wrangler を動かすときは、同じフォルダの nv、PATH にある nv、PATH にある node・npm の順に、最初に見つかったものを使います(REQ-022)。(2) nv を使わないときも、動かす前に依存をロックファイルのとおりにそろえます。(3) nv も node も無いとき、nv が古すぎるときは、何もせずに止まります。(4) 案内に出すコマンドは、使っている方に合わせます(nv が無ければ nv のコマンドを出しません)。(5) wrangler-compose self update(同じフォルダに nv があれば nv も同じ版にする)と、install skill・uninstall skill を足します(REQ-023)。(6) nv の側には、wrangler-compose が頼る nv の動き(nv run・nv sync・nv --version)を書き、nv の試験で確かめます(nv の REQ-013)。いまの使い方(同じフォルダに置いて nv self update で更新する)は変わりません。表示の言語を決める NV_LANG は、そのまま使います。
+intent: 要求仕様の案に承認をもらい、詳細仕様と実装に進みたい
+options:
+- key: a
+  label: この案で進める
+  effect: 詳細仕様を書き、試験を先に書いて実装し、0.1.22 として配って、手元も更新します。仕様をあとで直したくなったときは、その時点で直します(ただし手戻りになります)。
+- key: b
+  label: 直してほしいところがある(回答に書く)
+  effect: 書いてもらったところを直して、もう一度確かめてもらいます。進むのはそのあとになります。
+recommend: a
+why: Q-14・Q-15 の答えをそのまま要求に書いたもので、足したのは、それを満たすのに欠かせないこと(依存をそろえる、止まるとき、案内のコマンド)だけです。CLAUDE.md の「要求仕様を満たすための最小の仕様」にも収まっています。
+docs:
+- path: docs/wrangler-compose/requirements/common.html
+  anchor: req-022
+  quote: 'Wrangler と Node は、次の順で最初に見つかったもので動かす: wrangler-compose と同じフォルダの nv → PATH にある nv → PATH にある node と npm。'
+- path: docs/wrangler-compose/requirements/common.html
+  anchor: req-023
+  quote: wrangler-compose self update は、nv の self update(nv の REQ-010)と同じ決まりで、自分を最新の版に入れ替える。
+- path: docs/wrangler-compose/requirements/acceptance.html
+  anchor: ac-022
+  quote: nv の無い PC(PATH に node と npm だけがある)で、--env local up・ps・down と、偽の API へのリモートの --dry-run up・up が動く
+- path: docs/nv/requirements/tool.html
+  anchor: req-013
+  quote: wrangler-compose は、nv があるとき、nv の次の動きに頼る。これを変えるときは、wrangler-compose も同じ版で合わせて直す
+request: I-7
+asked_by:
+  kind: agent
+  name: エージェント
+answer:
+  option: a
+  kind: proxy
+  by:
+    kind: agent
+    name: エージェント
+  quote: はい。進めてください。
+  at: 2026-11-28T21:05:28.659795+09:00
+  confirmed: true
+created_at: 2026-11-28T17:19:58.150361+09:00
+updated_at: 2026-11-28T21:05:28.659797+09:00
+rev: 2

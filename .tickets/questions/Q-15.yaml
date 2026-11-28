@@ -1,0 +1,39 @@
+id: Q-15
+state: answered
+question: wrangler-compose の版の番号と更新のしかたを、nv と分けますか
+background: いまは nv と wrangler-compose が同じ版の番号で同じ Release に載り、更新は nv self update が両方をまとめて入れ替えます。wrangler-compose には自分を更新する手段がなく、Claude Code などのスキルも nv が入れます。CLAUDE.md の完了の条件も「nv self update を打って wrangler-compose --version を確かめる」です。別々に配れるようにする(c)にあたって、どこまで分けるかを決める必要があります。
+intent: 配り方と更新のしかたを決め、要求仕様と Release の作りに反映したい
+options:
+- key: a
+  label: 版の番号と Release は今のまま一つ。wrangler-compose に自分を更新するコマンドとスキルを入れるコマンドを足す
+  effect: wrangler-compose だけを入れた人も、自分で更新とスキルの導入ができます。nv self update で両方が更新されるのは今のままで、手元の更新手順も変わりません。片方だけ直したときも、両方の版の番号が上がります。
+- key: b
+  label: 版の番号と Release を分け、それぞれが自分だけを更新する
+  effect: 片方の直しで、もう片方の版が上がらなくなります。Release の作り・更新の取り先・CLAUDE.md の完了の手順を書き直す必要があり、nv のどの版と組み合わせられるかの確かめも欠かせなくなります。作業は a より大きくなります。
+recommend: a
+why: 同じリポジトリで作っているうちは、版を一つにそろえたほうが組み合わせの事故が起きません。a でも単独で入れ・更新でき、依頼の目的は満たせます。あとから b に移ることもできます。
+docs:
+- path: README.md
+  quote: 以後の更新は `nv self update`(同じフォルダの wrangler-compose も同じ版になる)。
+- path: crates/nv/src/selfupdate.rs
+  quote: Replaces nv and, when it sits next to nv, wrangler-compose with the latest release, so both stay on one version.
+- path: CLAUDE.md
+  quote: 直した版を配ったら、必ず手元の環境も更新する(`nv self update` を打ち、`wrangler-compose --version` で新しい版になったのを確かめる)。
+request: I-7
+asked_by:
+  kind: agent
+  name: エージェント
+answer:
+  option: a
+  kind: proxy
+  by:
+    kind: agent
+    name: エージェント
+  quote: |-
+    q-14 b
+    q-15 a
+  at: 2026-11-28T17:16:44.394273+09:00
+  confirmed: true
+created_at: 2026-11-28T17:10:39.820441+09:00
+updated_at: 2026-11-28T17:16:44.394274+09:00
+rev: 2

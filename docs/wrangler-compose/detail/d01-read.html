@@ -5,7 +5,7 @@
 </head><body><div class="layout"><nav id="sitenav" class="sidebar" data-root="../../" data-page="wrangler-compose/detail/d01-read.html"></nav><main class="page">
 
 <section class="hero"><div class="kicker">wrangler-compose 詳細仕様</div><h1>D01. compose ファイルを読み、設定を作る</h1>
-<p>compose ファイルを読み、値を展開し、実際の名前を決め、Wrangler に渡す設定を作るまで。DES-001〜006。</p></section>
+<p>compose ファイルを読み、値を展開し、実際の名前を決め、Wrangler に渡す設定を作るまで。DES-001〜006・DES-024。</p></section>
 
 <section class="section"><h2>設計</h2><div class="figs"><h4 class="figttl">作りの流れ</h4><div class="steps">
 <div class="step"><div class="n">DES-002</div><div class="t">compose ファイルを読む</div><div class="d">確かめてから型のある形へ</div></div>
@@ -20,9 +20,9 @@
 </div></div>
 <article class="item" id="des-001"><h3><span class="id">DES-001</span>作りの全体 <span class="refs"><a href="../requirements/write.html#req-001">REQ-001</a>・<a href="../requirements/write.html#req-007">REQ-007</a>・<a href="../requirements/common.html#req-019">REQ-019</a></span></h3>
 <ul>
-  <li>流れ: compose ファイルを読む(DES-002) → 値を展開する(DES-003) → サービスの順を決める → 環境ごとに中で使う設定を作る(DES-005) → Wrangler を <code>nv run wrangler …</code> で動かす</li>
+  <li>流れ: compose ファイルを読む(DES-002) → 値を展開する(DES-003) → サービスの順を決める → 環境ごとに中で使う設定を作る(DES-005) → Wrangler を起動役(DES-024。nv があれば <code>nv run wrangler …</code>、無ければ手元の <code>node</code>)で動かす</li>
   <li>道具が作るものは、すべてプロジェクトの <code>.wrangler/compose/</code> の下に置く(組み立てたもの・中で使う設定・名前の記録・手元のデータ・手元のログ)。プロジェクトのファイルは書き換えない</li>
-  <li>Wrangler は <code>context</code>(省けば compose ファイルのあるフォルダ)の <code>package.json</code> の版を使い、<code>nv run</code> をそのフォルダで動かす。組み立ての見分けに入れるロックファイルも同じフォルダのもの。Worker のフォルダに別の <code>package.json</code> があれば、組み立ての前にそこで <code>nv sync</code> を動かす</li>
+  <li>Wrangler は <code>context</code>(省けば compose ファイルのあるフォルダ)の <code>package.json</code> の版を使い、起動役をそのフォルダで動かす。組み立ての見分けに入れるロックファイルも同じフォルダのもの。Worker のフォルダに別の <code>package.json</code> があれば、組み立ての前にそこの依存をそろえる(DES-024)</li>
 </ul>
 </article>
 <article class="item" id="des-002"><h3><span class="id">DES-002</span>compose ファイルを読む <span class="refs"><a href="../requirements/write.html#req-001">REQ-001</a>・<a href="../requirements/write.html#req-002">REQ-002</a>・<a href="../requirements/write.html#req-003">REQ-003</a></span></h3>
@@ -64,6 +64,20 @@
 <ul>
   <li>Worker のフォルダに Wrangler の設定ファイルがあれば、Wrangler の読み方で読み、組み立てのためのキーだけを受ける: <code>main</code>・<code>build</code>・<code>rules</code>・<code>find_additional_modules</code>・<code>base_dir</code>・<code>preserve_file_names</code>・<code>no_bundle</code>・<code>minify</code>・<code>tsconfig</code>・<code>alias</code>・<code>upload_source_maps</code>・<code>$schema</code></li>
   <li>ほかのキーがあれば止まり、compose ファイルのどこに書くか(<code>vars</code> → <code>services.&lt;名前&gt;.environment</code> など)を示す。<code>define</code> は値が振る舞いを変えるので受けない</li>
+</ul>
+</article>
+<article class="item" id="des-024"><h3><span class="id">DES-024</span>起動役(Node と Wrangler の動かし方) <span class="refs"><a href="../requirements/common.html#req-022">REQ-022</a>・<a href="../requirements/common.html#req-016">REQ-016</a></span></h3>
+<ul>
+  <li>起動役は、compose ファイルを開くときに 1 度だけ決める(<code>runner.rs</code>)。探す順: 試験用の <code>WRANGLER_COMPOSE_NV</code> → 自分の実行ファイルと同じフォルダの <code>nv</code> → PATH の各フォルダの <code>nv</code> → PATH の <code>node</code>。中で Node を動かす口(Wrangler・Node の短いスクリプト・依存をそろえる)は、すべて起動役を通す</li>
+  <li>nv の見分け: <code>nv --version</code> の標準出力が <code>nv &lt;数&gt;.&lt;数&gt;.&lt;数&gt;</code> のものだけを nv とする。PATH にある、この形で答えない同じ名前のもの(別の道具)は飛ばして次を探す。版が <code>MIN_NV</code>(0.1.21。nv の REQ-013 の動きを持つ最初の版)より古ければ、そこで止まる(PATH の先を探さない。同じフォルダの nv を古いまま使い続けないため)</li>
+  <li>nv のとき: Wrangler は <code>nv run wrangler &lt;引数&gt;</code>、短いスクリプトは <code>nv run node -e &lt;スクリプト&gt;</code>。依存は <code>nv run</code> が、ロックファイルと違うときだけそろえる(nv の REQ-013)。Worker のフォルダの依存は、そのフォルダで <code>nv run node -e 0</code> を動かしてそろえる(<code>nv sync</code> は毎回入れ直すので使わない)</li>
+  <li>node のとき: Wrangler は <code>node &lt;フォルダ&gt;/node_modules/wrangler/&lt;bin&gt;</code>(<code>&lt;bin&gt;</code> は wrangler の <code>package.json</code> の <code>bin.wrangler</code>)。PATH の先頭に <code>&lt;フォルダ&gt;/node_modules/.bin</code> を足す(nv と同じ)。npm は、<code>node</code> の隣にある <code>npm-cli.js</code>(Unix は <code>&lt;bin&gt;/../lib/node_modules/npm/bin/npm-cli.js</code>、Windows は <code>&lt;node のフォルダ&gt;/node_modules/npm/bin/npm-cli.js</code>)を <code>node</code> で動かす。無ければ PATH の <code>npm</code>(Windows は <code>npm.cmd</code>)を使う。どれも無ければ止まる</li>
+  <li>node のときの依存: フォルダに <code>package-lock.json</code> があれば、<code>node_modules/.wrangler-compose-sync</code>(ロックファイルの SHA-256 と <code>node --version</code>)と比べ、違えば <code>npm ci --no-audit --no-fund</code> を動かしてから印を書く。npm の出力は標準エラーへ出す。同じフォルダへの同時の <code>npm ci</code> は、<code>.wrangler/compose/locks/</code> の錠で 1 つにする(錠を <code>node_modules</code> の中に置くと、<code>npm ci</code> が消す)。ロックファイルが無ければ何もしない(nv と同じ)。プロジェクトのフォルダは Wrangler の版を読む前に、Worker のフォルダは組み立ての前にそろえる</li>
+  <li>nv も <code>node</code> も無ければ、何もせずに止まり、nv か Node を入れるよう示す</li>
+  <li>案内のコマンドは起動役が作る: nv のときは <code>nv run wrangler login</code>・<code>nv run npm install --save-dev wrangler@latest</code>、node のときは <code>npx wrangler login</code>・<code>npm install --save-dev wrangler@latest</code></li>
+  <li>却下: 起動役を環境変数や compose ファイルで選べるようにする(要求に無い。見つかる順で足りる)</li>
+  <li>却下: Worker のフォルダの依存を <code>nv sync</code> でそろえる(毎回 <code>npm ci</code> で入れ直し、組み立てのたびに遅くなる)</li>
+  <li>成り立たない場合: Volta などのシムでは、<code>node</code> の隣に <code>npm-cli.js</code> が無い。そのときは PATH の <code>npm</code> を使う</li>
 </ul>
 </article>
 </section>

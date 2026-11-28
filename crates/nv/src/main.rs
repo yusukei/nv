@@ -9,7 +9,6 @@ mod node;
 mod paths;
 mod project;
 mod run;
-mod selfupdate;
 mod skill;
 mod sync;
 mod version;
@@ -332,6 +331,7 @@ fn list_remote(home: &NvHome, major: Option<u64>, all: bool, lts: bool) -> Resul
 }
 
 fn main() {
+    tooldist::init("nv", env!("CARGO_PKG_VERSION"), i18n::is_ja());
     let cli = parse_cli();
     if let Err(e) = dispatch(cli) {
         eprintln!("nv: {} {e:#}", tr!("エラー:", "error:"));
@@ -340,7 +340,7 @@ fn main() {
 }
 
 fn dispatch(cli: Cli) -> Result<()> {
-    selfupdate::clean_old();
+    tooldist::selfupdate::clean_old();
     let home = NvHome::locate()?;
     home.clean_tmp();
     match cli.command {
@@ -404,7 +404,7 @@ fn dispatch(cli: Cli) -> Result<()> {
         } => skill::uninstall()?,
         Cmd::Myself {
             command: SelfCmd::Update { check },
-        } => selfupdate::update(check)?,
+        } => tooldist::selfupdate::update(check)?,
     }
     Ok(())
 }

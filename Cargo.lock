@@ -497,7 +497,7 @@ dependencies = [
 
 [[package]]
 name = "nv"
-version = "0.1.21"
+version = "0.1.22"
 dependencies = [
  "anyhow",
  "clap",
@@ -506,6 +506,7 @@ dependencies = [
  "serde_json",
  "sha2",
  "tar",
+ "tooldist",
  "ureq",
  "windows-sys 0.61.2",
  "zip",
@@ -772,6 +773,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "tooldist"
+version = "0.1.22"
+dependencies = [
+ "anyhow",
+ "sha2",
+ "ureq",
+]
+
+[[package]]
 name = "typed-path"
 version = "0.12.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -962,7 +972,7 @@ checksum = "1ebf944e87a7c253233ad6766e082e3cd714b5d03812acc24c318f549614536e"
 
 [[package]]
 name = "wrangler-compose"
-version = "0.1.21"
+version = "0.1.22"
 dependencies = [
  "anyhow",
  "clap",
@@ -971,6 +981,7 @@ dependencies = [
  "serde-saphyr",
  "serde_json",
  "sha2",
+ "tooldist",
  "ureq",
  "windows-sys 0.61.2",
 ]

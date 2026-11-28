@@ -9,7 +9,9 @@ Projects with a `wrangler-compose.yaml` are run with `wrangler-compose`, not wit
 `wrangler deploy` or `wrangler d1 migrations apply` directly. The file lists services like docker compose
 (`type: worker`, `d1`, `r2`, `kv`, `queue`, `codemagic`); differences between environments come only from `${VAR}`
 values in the environment or `.env.<env>`. `--env local` runs everything on this machine; any other name is a
-remote environment on Cloudflare (needs `nv run wrangler login` once).
+remote environment on Cloudflare (needs `wrangler login` once: `nv run wrangler login` where nv is installed,
+otherwise `npx wrangler login`). wrangler-compose works with or without nv; without it, it uses the `node` and `npm`
+on PATH and puts the dependencies in from `package-lock.json` itself.
 
 | To do this | Type |
 |---|---|
@@ -57,4 +59,7 @@ remote environment on Cloudflare (needs `nv run wrangler login` once).
   do not pick an account yourself.
 - `context: <folder>` at the top points at the folder whose `package.json` holds Wrangler, when the compose
   file lives elsewhere (e.g. a `deploy/` folder).
-- For any other Wrangler command, use `nv run wrangler …` so the project's locked Wrangler version is used.
+- For any other Wrangler command, use `nv run wrangler …` where nv is installed, otherwise `npx wrangler …`, so the
+  project's locked Wrangler version is used.
+- `wrangler-compose self update` replaces wrangler-compose (and nv in the same folder) with the latest release;
+  `wrangler-compose install skill` installs this skill.

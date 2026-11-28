@@ -5,7 +5,7 @@
 </head><body><div class="layout"><nav id="sitenav" class="sidebar" data-root="../../" data-page="nv/requirements/tool.html"></nav><main class="page">
 
 <section class="hero"><div class="kicker">nv 要求仕様</div><h1>02. 道具としての決まり</h1>
-<p>利用者の環境・エージェント用のスキル・配り方・更新・表示の言語と、範囲外。REQ-007〜011。</p></section>
+<p>利用者の環境・エージェント用のスキル・配り方・更新・表示の言語・wrangler-compose が頼る動きと、範囲外。REQ-007〜011・REQ-013。</p></section>
 
 <section class="section"><h2>要求</h2>
 <article class="item" id="req-007"><h3><span class="id">REQ-007</span>利用者の環境に手を出さない</h3>
@@ -23,6 +23,7 @@
   <li>スキルは、エージェントに次を守らせる: Node・npm・npx を直接打たず、<code>nv sync</code>・<code>nv run &lt;コマンド&gt;</code>・<code>nv x &lt;パッケージ&gt;@&lt;版&gt;</code> を使う。JS のスクリプトは <code>nv run node &lt;スクリプト&gt;</code> で動かす。依存を足す・外すのは <code>nv add</code>・<code>nv remove</code>。Cloudflare の環境の建てる・下ろす・バックアップする・戻すは、<code>wrangler deploy</code> などを直接打たず <code>wrangler-compose --env &lt;環境名&gt; &lt;操作&gt;</code> で行う</li>
   <li>スキルの中身は、その版の nv と wrangler-compose の使い方と一致する(nv を更新したら、入れてあるスキルも合わせる。REQ-010)</li>
   <li>入れる・消すときに、どのエージェントのどこに入れた・消したかを示す</li>
+  <li>wrangler-compose のスキルは、wrangler-compose の <code>install skill</code> でも同じ置き場に入る(wrangler-compose の REQ-023)。nv と wrangler-compose のどちらが入れたものも、どちらでも上書き・消去できる(スキルは 1 つ)</li>
 </ul>
 </article>
 <article class="item" id="req-009"><h3><span class="id">REQ-009</span>配り方</h3>
@@ -30,7 +31,7 @@
   <li>OS ごとの単体の実行ファイルで配る(Windows x64、macOS arm64・x64、Linux x64)。動かすのに Node も npm も要らない</li>
   <li>GitHub の公開のリポジトリに置き、版のタグを push すると、GitHub Actions が OS ごとに組み、その版の Release に実行ファイルと、その検証値の一覧を置く(利用者の決定)</li>
   <li>nv と wrangler-compose は同じ版のタグで一緒に組み、同じ Release に並べる(版は 2 つで揃える)</li>
-  <li>最初の導入は、Release から OS に合う nv(と、使うなら wrangler-compose)を取り、1 つのフォルダに置くだけで済む(インストーラや PATH の書き換えを要さない。PATH に入れるかは利用者が決める)</li>
+  <li>最初の導入は、Release から OS に合う nv(と、使うなら wrangler-compose)を取り、1 つのフォルダに置くだけで済む(インストーラや PATH の書き換えを要さない。PATH に入れるかは利用者が決める)。wrangler-compose は nv 無しでも使え、別のフォルダに置いてもよい(wrangler-compose の REQ-019・REQ-022)</li>
 </ul>
 </article>
 <article class="item" id="req-010"><h3><span class="id">REQ-010</span>更新</h3>
@@ -50,6 +51,14 @@
   <li>nv が自分で出すメッセージ(進み具合・結果・エラー)と <code>--help</code> の説明は、OS の言語が日本語なら日本語、それ以外は英語で出す(利用者の決定)。OS の言語は、ロケールの環境変数(<code>LC_ALL</code>・<code>LC_MESSAGES</code>・<code>LANG</code>。<code>C</code>・<code>POSIX</code> は除く)を先に見て、無ければ OS の設定で決める</li>
   <li>環境変数 <code>NV_LANG</code>(<code>ja</code> / <code>en</code>)があれば、OS の言語より優先する(エージェントが出力を読むときなどに言語を固定できる)</li>
   <li>nv が動かしたコマンド(Node・npm・道具)の出力は、そのまま出す(訳さない)。エージェント用のスキルの中身は英語のまま</li>
+</ul>
+</article>
+<article class="item" id="req-013"><h3><span class="id">REQ-013</span>wrangler-compose が頼る動き</h3>
+<ul>
+  <li>wrangler-compose は、nv があるとき、nv の次の動きに頼る。これを変えるときは、wrangler-compose も同じ版で合わせて直す(利用者の決定 2026-11-28。wrangler-compose の I-7)</li>
+  <li><code>nv run &lt;道具&gt; …</code>・<code>nv run node …</code>: いまのフォルダのプロジェクトで、ロックファイルがあれば、入っている依存がロックファイルと違うときだけそのとおりにそろえてから、プロジェクトの Node で動かす。標準出力は動かしたコマンドのものだけ(REQ-004)。終了コードは動かしたコマンドのものをそのまま返す</li>
+  <li><code>nv --version</code>: nv の版を、<code>nv 0.1.21</code> の形で標準出力に出す</li>
+  <li>この動きは nv の試験で確かめる(試験の名前で、wrangler-compose が頼る動きと分かるようにする)</li>
 </ul>
 </article>
 </section>

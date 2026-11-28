@@ -5,7 +5,7 @@
 </head><body><div class="layout"><nav id="sitenav" class="sidebar" data-root="../../" data-page="wrangler-compose/requirements/acceptance.html"></nav><main class="page">
 
 <section class="hero"><div class="kicker">wrangler-compose 要求仕様</div><h1>受け入れ条件</h1>
-<p><a href="index.html">要求仕様</a>の REQ-001〜021 を満たしたと言える条件。番号は要求と 1 対 1。手元(<code>--env local</code>)の条件は網を切った PC でも確かめられ、手元の PC で動かす(GitHub Actions はリリースのビルドだけ)。リモートの条件は、試験用の Cloudflare アカウントの使い捨ての環境(<code>--env ac-1</code> など)で、利用者の許可を得てから確かめる。本番では行わない。Codemagic の条件(AC-021)も、試験用の Codemagic のアカウントで、利用者の許可を得てから確かめる。</p></section>
+<p><a href="index.html">要求仕様</a>の REQ-001〜023 を満たしたと言える条件。番号は要求と 1 対 1。手元(<code>--env local</code>)の条件は網を切った PC でも確かめられ、手元の PC で動かす(GitHub Actions はリリースのビルドだけ)。リモートの条件は、試験用の Cloudflare アカウントの使い捨ての環境(<code>--env ac-1</code> など)で、利用者の許可を得てから確かめる。本番では行わない。Codemagic の条件(AC-021)も、試験用の Codemagic のアカウントで、利用者の許可を得てから確かめる。</p></section>
 
 <section class="section"><h2 id="fixture">試験用のプロジェクト</h2>
 <p>要求仕様の「compose ファイルの例」と同じ形: Worker の <code>web</code>・<code>api</code>、<code>db</code>(D1)・<code>files</code> と <code>uploads</code>(R2。<code>uploads</code> は <code>name: incoming</code>)・<code>cache</code>(KV)・<code>jobs</code>(Queue)、<code>api</code> の Durable Object <code>Counter</code>、シークレット <code>stripe-key</code>。<code>api</code> は、受けた要求で D1・R2・KV に書き、Queue に送り、Durable Object で数え、受け取った Queue のメッセージを KV に書く。<code>web</code> は <code>api</code> を呼んだ結果と、シークレットがあるかを返す。</p>
@@ -168,6 +168,7 @@
 <article class="item" id="ac-019"><h3><span class="id">AC-019</span>配り方・表示の言語 <span class="refs"><a href="common.html#req-019">REQ-019</a></span></h3>
 <ul>
   <li>Node も npm も入っていない Windows と macOS で、同じフォルダの wrangler-compose と nv だけで <code>--env local up</code> が動く</li>
+  <li>nv を wrangler-compose と別のフォルダ(PATH の通ったところ)に置いても、同じく <code>--env local up</code> が動く</li>
   <li>日本語の PC では日本語、<code>NV_LANG=en</code> では英語で出る。打ち直しは環境名で進む</li>
 </ul>
 </article>
@@ -201,6 +202,27 @@
   <li><code>--dry-run up</code> は、グループと変数の作る・変える・消すを示し、Codemagic を変えない。<code>ps</code> はアプリと変数の状態を示す。どちらにも、API トークンと Secure の値が出ない</li>
   <li><code>--env local up</code> は Codemagic に触れず、手元では何もしないことを知らせる</li>
   <li>失敗: <code>CODEMAGIC_API_TOKEN</code> が無い、または誤っていると、Codemagic に触れる前、または Codemagic の答えを示して止まる。<code>CODEMAGIC_APP_ID</code> のアプリが Codemagic に無いと、何もせずに止まり、ID を直すよう示す。知らないキーを書く・<code>secrets</code> に値をそのまま書くと、何もせずに止まり、場所と理由を示す</li>
+</ul>
+</article>
+<article class="item" id="ac-022"><h3><span class="id">AC-022</span>Node・npm と nv <span class="refs"><a href="common.html#req-022">REQ-022</a></span></h3>
+<ul>
+  <li>nv の無い PC(PATH に <code>node</code> と <code>npm</code> だけがある)で、<code>--env local up</code>・<code>ps</code>・<code>down</code> と、偽の API へのリモートの <code>--dry-run up</code>・<code>up</code> が動く</li>
+  <li>nv があるときも無いときも、ロックファイルと違う依存(入っていない・版が違う)があると、動かす前にロックファイルのとおりにそろう。Worker のフォルダに別の <code>package.json</code> があるときも同じ</li>
+  <li>nv も <code>node</code> も無い PC では、何も作らずに止まり、nv か Node を入れるよう出る</li>
+  <li>求める版より古い nv が同じフォルダにあると、何もせずに止まり、いまの版と要る版が出る</li>
+  <li>Cloudflare にログインしていないときの案内は、nv で動かしていれば <code>nv run wrangler login</code>、nv が無ければ nv を含まないコマンドが出る</li>
+</ul>
+</article>
+<article class="item" id="ac-023"><h3><span class="id">AC-023</span>更新とエージェント用のスキル <span class="refs"><a href="common.html#req-023">REQ-023</a></span></h3>
+<ul>
+  <li>古い版の wrangler-compose だけを置いたフォルダで <code>wrangler-compose self update</code> を打つと、最新の版に入れ替わり、前と後の版が出る。nv は入らない</li>
+  <li>同じフォルダに nv があると、<code>wrangler-compose self update</code> のあと <code>nv --version</code> も同じ版になる</li>
+  <li>最新の版では何も変わらず、最新であると出る。<code>--check</code> は新しい版があるかを示し、実行ファイルは変わらない</li>
+  <li>取った実行ファイルが検証値と合わないとき、取っている途中で止めたときは、入れ替えずに止まり、いまの wrangler-compose が動く。Windows で、動いている wrangler-compose から打っても入れ替わる</li>
+  <li><code>wrangler-compose install skill</code> のあと、<code>~/.claude/skills/</code> と <code>~/.agents/skills/</code> に wrangler-compose のスキルがあり、どこに入れたかが出る。<code>nv install skill</code> のあとに打っても(その逆でも)、スキルは 1 つ</li>
+  <li><code>wrangler-compose uninstall skill</code> のあと、wrangler-compose のスキルが無くなり、ほかのスキル(nv のスキルを含む)は変わらない</li>
+  <li>入れたスキルに、nv の無い PC でも使える手順が書いてある。スキルを入れてある PC で更新すると、スキルの中身も新しい版のものになる</li>
+  <li><code>self update</code> 以外のコマンドを打っても、GitHub へ通信しない</li>
 </ul>
 </article>
 </section>

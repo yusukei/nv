@@ -1,11 +1,11 @@
 <!DOCTYPE html>
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>D04. down・ps・logs・backup・restore・dry-run｜wrangler-compose 詳細仕様</title>
+<title>D04. down・ps・logs・backup・restore・dry-run・self update｜wrangler-compose 詳細仕様</title>
 <link rel="stylesheet" href="../../assets/spec.css?v=5">
 </head><body><div class="layout"><nav id="sitenav" class="sidebar" data-root="../../" data-page="wrangler-compose/detail/d04-ops.html"></nav><main class="page">
 
-<section class="hero"><div class="kicker">wrangler-compose 詳細仕様</div><h1>D04. down・ps・logs・backup・restore・dry-run</h1>
-<p>下ろす・見る・バックアップする・戻す・確かめる。DES-012〜015。</p></section>
+<section class="hero"><div class="kicker">wrangler-compose 詳細仕様</div><h1>D04. down・ps・logs・backup・restore・dry-run・self update</h1>
+<p>下ろす・見る・バックアップする・戻す・確かめる。self update とスキル。DES-012〜015・DES-025。</p></section>
 
 <section class="section"><h2>設計</h2><article class="item" id="des-012"><h3><span class="id">DES-012</span>down <span class="refs"><a href="../requirements/commands.html#req-011">REQ-011</a></span></h3>
 <ul>
@@ -61,6 +61,16 @@
   <li>消すものを含む一覧は、変える前に環境名の打ち直しで確かめる(端末でなければ止まる)</li>
   <li>リモートの <code>up</code> の一覧は terraform plan の形にする: 2 段目で Cloudflare にいまある値を読み(資源の一覧・バケットの設定・Worker の設定(bindings・environment・互換日付)・スケジュール(crons)・経路(routes)・シークレットの名前・版の印・D1 の移行の履歴)、compose ファイルから作る値と比べて、<code>+</code> 作る・<code>~</code> 変える(項目ごとに前と後)・<code>-</code> 消す、と数を示す。<code>=</code> 変わらないものは数に入れるだけで行を出さない(添える知らせのあるもの、たとえば compose ファイルに無く残す資源だけは出す)。1 行も出ないときは「変えるものはありません」とだけ示す。<code>--dry-run</code> はここで終わる。<code>up</code> は確かめを求めずに 3 段目に進む(初めての環境と消すものがあるときの打ち直しは今までどおり)</li>
   <li>コードの違い: 展開のときに組み立てたもののハッシュを Worker の版の印(<code>wrangler deploy --tag</code>)に入れ、次の一覧で読み戻して比べる。この PC の記録には頼らないので、どの PC からでも同じ結果になる。静的なファイル(<code>assets</code>)は、フォルダの場所ではなく中身のハッシュ(フォルダの中の相対の道と各ファイルの中身)で入れる。Worker のフォルダの外にあるファイルだけが変わっても展開し直し、PC ごとに場所が違っても同じ印になる。<code>assets</code> の <code>binding</code> は、Worker の設定のバインディング(型 <code>assets</code>)として比べる。シークレットは Cloudflare が値を返さないので、名前の増減だけを比べる。既にあって <code>--update-secret</code> が無いので入れないものは、行には出さず、終わりの 1 度の知らせにまとめる(DES-023)。Codemagic の計画も同じ一覧に続けて示す(DES-022)</li>
+</ul>
+</article>
+<article class="item" id="des-025"><h3><span class="id">DES-025</span>self update とエージェント用のスキル <span class="refs"><a href="../requirements/common.html#req-019">REQ-019</a>・<a href="../requirements/common.html#req-023">REQ-023</a></span></h3>
+<ul>
+  <li>取得(HTTP・検証値の照合)・<code>self update</code>・スキルの入れ外しは、ワークスペースの共有のクレート <code>crates/tooldist</code> に置き、nv と wrangler-compose の両方がそれを使う(nv の DES-001・DES-009・DES-011 と同じ作り)。nv と wrangler-compose は、互いのコードには頼らない</li>
+  <li>コマンド: <code>wrangler-compose self update [--check]</code>・<code>wrangler-compose install skill</code>・<code>wrangler-compose uninstall skill</code>。この 3 つは compose ファイルも環境も要らない(<code>--env</code> を求めない)</li>
+  <li><code>self update</code>: 入れ替えるのは、自分と、同じフォルダにあればもう一方(nv)。手順・取り先(ビルドの時の <code>NV_RELEASE_BASE</code>)・照らし方・名前の付け替え・<code>.old</code> の片付け(起動のたびに行う)は nv の DES-011 と同じ。入れ替えたあとのスキルの入れ直しは、nv を入れ替えたなら新しい nv の <code>install skill --if-installed</code>(nv は両方のスキルを持つ)、そうでなければ新しい wrangler-compose の <code>install skill --if-installed</code> で行う</li>
+  <li>スキルの中身は <code>crates/wrangler-compose/skill/SKILL.md</code> に置き、wrangler-compose と nv の両方が実行ファイルに埋め込む。入れる先と、入れたことの印(<code>.nv-managed</code>。中身は入れた道具と版)は nv の DES-009 と同じ。どちらの道具も、印のあるフォルダなら上書き・消去する。<code>wrangler-compose uninstall skill</code> が消すのは wrangler-compose のスキルだけ</li>
+  <li>スキルの中身は、nv があれば <code>nv run wrangler …</code>、無ければ <code>npx wrangler …</code> で Wrangler を打つよう書く</li>
+  <li>却下: wrangler-compose の版を nv と分ける(利用者の決定。I-7 の Q-15)。却下: 取得と self update を wrangler-compose に写して持つ(同じ手順が 2 か所に分かれ、直し漏れが出る)</li>
 </ul>
 </article>
 </section>

@@ -1,0 +1,37 @@
+id: Q-14
+state: answered
+question: wrangler-compose を単独で入れたとき、nv が無くても動くようにしますか
+background: いまの wrangler-compose は、Wrangler と Node を必ず nv を通して動かします。nv は wrangler-compose と同じフォルダにある必要があり、無ければ「同じ Release の nv をそのフォルダに置いてください」と出して止まります。nv とは別に配れるようにする(c)にあたって、nv をなお必須にするかどうかで、要求仕様と試験の範囲が変わります。nv を通すと、プロジェクトが決めた Node の版で動くという利点があります。
+intent: nv が無い環境での wrangler-compose の動きを決め、要求仕様に書きたい
+options:
+- key: a
+  label: nv は必須のまま。ただし同じフォルダでなくてもよい(PATH 上の nv も使う)
+  effect: Node の版がプロジェクトごとにそろう利点は残ります。nv が古すぎれば止めて知らせます。nv を入れていない CI や、別の Node 管理を使う人は、nv も入れる必要があります。
+- key: b
+  label: nv は任意。あれば nv を使い、無ければ手元の node・npm で動かす
+  effect: nv の無い CI や他のチームでもすぐ使えます。nv が無いときは Node の版がその環境しだいになり、人によって結果が変わる場合があります。両方の形を試験するので、試験の手間が増えます。
+recommend: b
+why: 依頼の目的が nv への依存を疎結合にすることで、開発に必須の道具になったので、nv を入れていない場所でも使えるほうが目的に合います。nv があれば今までどおり nv を使うので、いまの使い方では何も変わりません。
+docs:
+- path: README.md
+  quote: nv と同じフォルダに置く(上の「導入」)。
+- path: crates/wrangler-compose/src/ctx.rs
+  quote: wrangler-compose と同じフォルダに nv がありません({})。同じ Release の nv をそのフォルダに置いてください
+request: I-7
+asked_by:
+  kind: agent
+  name: エージェント
+answer:
+  option: b
+  kind: proxy
+  by:
+    kind: agent
+    name: エージェント
+  quote: |-
+    q-14 b
+    q-15 a
+  at: 2026-11-28T17:16:44.270164+09:00
+  confirmed: true
+created_at: 2026-11-28T17:10:39.677260+09:00
+updated_at: 2026-11-28T17:16:44.270165+09:00
+rev: 2

@@ -60,7 +60,8 @@
   <li>R2 のバケットの設定(公開・CORS・ライフサイクル・通知・ロック・保管の種類)は compose ファイルの r2 のサービスに書き、手元にもリモートにも同じに入れる</li>
   <li><code>down</code> はデータを残し、データは <code>--purge</code> のときだけ消す。手元の <code>--purge</code> も、リモートと同じく環境名を打ち直して確かめる</li>
   <li>Queue の受け手の細かい設定は今は持たず、Cloudflare の既定に任せる</li>
-  <li>Node・npm の扱いは nv が受け持つ。GitHub の Release で nv と一緒に配り、更新とエージェント用のスキルは nv に寄せる</li>
+  <li>Node・npm の扱いは、nv があれば nv に任せ、無ければ手元の node・npm を使う。nv は無くてもよい(利用者の決定 2026-11-28。I-7 の Q-14。2026-10 の「nv が受け持つ」を改める)</li>
+  <li>nv と同じ版の番号で同じ Release に載せる。wrangler-compose だけでも入れ・更新し・エージェント用のスキルを入れられるよう、<code>self update</code> と <code>install skill</code>・<code>uninstall skill</code> を持つ(docker compose に無いコマンドだが、利用者の決定で足す)。nv の <code>self update</code> と <code>install skill</code> が wrangler-compose の分も扱うのは続ける(利用者の決定 2026-11-28。I-7 の Q-15)</li>
 </ul>
 </div>
 </section>

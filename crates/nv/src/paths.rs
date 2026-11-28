@@ -1,22 +1,11 @@
 //! Where nv keeps its files (DES-002). Everything lives under `~/.nv`.
 
-use anyhow::{Context, Result, anyhow};
+use anyhow::{Context, Result};
 use std::fs::{self, File, OpenOptions};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
 
-pub fn home_dir() -> Result<PathBuf> {
-    let var = if cfg!(windows) { "USERPROFILE" } else { "HOME" };
-    std::env::var_os(var)
-        .filter(|v| !v.is_empty())
-        .map(PathBuf::from)
-        .ok_or_else(|| {
-            anyhow!(crate::tr!(
-                "ホームのフォルダが分かりません(${var} がありません)",
-                "cannot find your home folder (${var} is not set)"
-            ))
-        })
-}
+pub use tooldist::fsutil::home_dir;
 
 pub struct NvHome {
     root: PathBuf,
@@ -105,11 +94,4 @@ impl NvHome {
     }
 }
 
-pub fn remove_any(path: &Path) -> std::io::Result<()> {
-    match fs::symlink_metadata(path) {
-        Ok(m) if m.is_dir() => fs::remove_dir_all(path),
-        Ok(_) => fs::remove_file(path),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
-        Err(e) => Err(e),
-    }
-}
+pub use tooldist::fsutil::remove_any;

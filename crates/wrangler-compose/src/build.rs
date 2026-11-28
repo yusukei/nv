@@ -416,7 +416,7 @@ fn entry_name(main: &str) -> String {
 }
 
 /// A Worker folder with its own package.json gets its dependencies first
-/// (REQ-018 of the old spec, DES-001): `nv run` installs them when needed.
+/// (REQ-018 of the old spec, DES-001, DES-024).
 fn sync_deps(ctx: &Ctx, folder: &Path) -> Result<()> {
     let same = |a: &Path, b: &Path| {
         std::fs::canonicalize(a)
@@ -426,20 +426,7 @@ fn sync_deps(ctx: &Ctx, folder: &Path) -> Result<()> {
     if !folder.join("package.json").is_file() || same(folder, ctx.project()) {
         return Ok(());
     }
-    let status = ctx
-        .node_script("0", std::iter::empty::<&str>())
-        .current_dir(folder)
-        .stdout(Stdio::null())
-        .status()
-        .context(crate::tr!("nv を起動できません", "cannot start nv"))?;
-    if !status.success() {
-        bail!(crate::tr!(
-            "{} の依存を入れられません",
-            "cannot install the dependencies of {}",
-            folder.display()
-        ));
-    }
-    Ok(())
+    ctx.sync(folder)
 }
 
 /// What decides the bundle: every source file of the Worker folder (not
