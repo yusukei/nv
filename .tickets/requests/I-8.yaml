@@ -18,5 +18,13 @@ log:
     kind: agent
     name: エージェント
   text: '題を付けました: Codemagic だけの展開に使う'
-updated_at: 2026-11-29T16:16:34.452961+09:00
-rev: 2
+updated_at: 2026-11-29T16:29:04.959337+09:00
+results:
+- summary: はい、Codemagic だけの展開にも使えるようにしました(0.1.23)。compose ファイルが codemagic のサービスだけなら、package.json・Wrangler・Node・Cloudflare のログインは要りません。リモートの up・up --dry-run・down・ps が Codemagic だけを扱います。narou_reader で up --dry-run を打つと、Wrangler では止まらなくなり、.env.production に CODEMAGIC_APP_ID が無いという案内まで進みます。
+  at: 2026-11-29T16:29:04.959306+09:00
+  by:
+    kind: agent
+    name: エージェント
+  tickets:
+  - T-11
+rev: 3
