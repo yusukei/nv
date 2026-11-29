@@ -18,7 +18,7 @@ log:
     kind: agent
     name: エージェント
   text: '題を付けました: Codemagic だけの展開に使う'
-updated_at: 2026-11-29T16:44:33.087724+09:00
+updated_at: 2026-11-29T17:22:23.261326+09:00
 results:
 - summary: はい、Codemagic だけの展開にも使えるようにしました(0.1.23)。compose ファイルが codemagic のサービスだけなら、package.json・Wrangler・Node・Cloudflare のログインは要りません。リモートの up・up --dry-run・down・ps が Codemagic だけを扱います。narou_reader で up --dry-run を打つと、Wrangler では止まらなくなり、.env.production に CODEMAGIC_APP_ID が無いという案内まで進みます。
   at: 2026-11-29T16:29:04.959306+09:00
@@ -27,6 +27,14 @@ results:
     name: エージェント
   tickets:
   - T-11
+- summary: Codemagic のアプリが無いときは up が作るように戻しました(0.1.24)。I-5 の「登録の機能は削除」を SSH 鍵ではなくアプリの登録と取り違えて消していたためです。CODEMAGIC_APP_ID が無ければ、up が GitHub と結んだアプリを登録し、ID を .env.<環境> に書き足します。compose ファイルに repository が無ければ git の origin を使います。narou_reader で up --dry-run を打つと、アプリ(github.com/yusukei/narou_reader)と変数グループ app_store_connect を作る計画が出ます。
+  at: 2026-11-29T17:22:23.261315+09:00
+  by:
+    kind: agent
+    name: エージェント
+  tickets:
+  - T-11
+  - T-12
 comments:
 - id: C-1
   at: 2026-11-29T16:42:41.726421+09:00
@@ -50,4 +58,4 @@ comments:
     よくわからない理由です。
     codemagicではsshは一切使いません。理解が間違って仕様を壊しています。
   drafted: true
-rev: 5
+rev: 6

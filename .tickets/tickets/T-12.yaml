@@ -1,6 +1,6 @@
 id: T-12
 title: I-5 で取り違えて消した Codemagic のアプリの登録を戻す
-state: doing
+state: done
 criteria:
 - id: C-1
   text: CODEMAGIC_APP_ID が無ければ up が GitHub と結んだアプリを作り、ID を .env に書き足す(I-5 より前と同じ)
@@ -31,8 +31,21 @@ criteria:
       name: エージェント
 - id: C-4
   text: 手元の環境を新しい版に更新した
-  state: open
+  state: met
+  evidence:
+    how: v0.1.24 を配り、nv self update のあと wrangler-compose --version が 0.1.24 になった。narou_reader の --env production up --dry-run で、アプリの登録(github.com/yusukei/narou_reader)と変数グループを作る計画が出た
+    at: 2026-11-29T17:22:22.578308+09:00
+    by:
+      kind: agent
+      name: エージェント
 request: I-8
+report:
+  changed: I-5 で取り違えて消した Codemagic のアプリの登録を戻した(GitHub と結んで登録し、ID を .env に書き足す)。repository を省けば git の origin を使う。0.1.24
+  verified: |-
+    C-1 CODEMAGIC_APP_ID が無ければ up が GitHub と結んだアプリを作り、ID を .env に書き足す(I-5 より前と同じ): I-5 より前の登録(GitHub を読んで GitHub と結んだアプリで登録・同じリポジトリのアプリがあれば止めて ID を示す・GitHub App が届かなければ消して止まる・ID を .env に書き足す)を戻し、codemagic-smoke.sh がその流れを確かめて通った。repository を省けば git の origin を使う
+    C-2 codemagic だけの compose でも同じに動く: codemagic-smoke.sh の Codemagic だけの段で、git の origin のリポジトリでアプリが登録され、ID が .env.prod に書き足され、Cloudflare の API は 1 度も呼ばれなかった
+    C-3 T-9 の計画の表示は今のまま: 変わらない行を出さない計画の表示はそのまま。remote-smoke.sh・codemagic-smoke.sh の計画の確かめが通った。down は変数グループだけを消す(Q-13)のも今のまま
+    C-4 手元の環境を新しい版に更新した: v0.1.24 を配り、nv self update のあと wrangler-compose --version が 0.1.24 になった。narou_reader の --env production up --dry-run で、アプリの登録(github.com/yusukei/narou_reader)と変数グループを作る計画が出た
 log:
 - at: 2026-11-29T16:44:40.516488+09:00
   by:
@@ -54,9 +67,19 @@ log:
     kind: agent
     name: エージェント
   text: 'C-3 を済みにしました: 変わらない行を出さない計画の表示はそのまま。remote-smoke.sh・codemagic-smoke.sh の計画の確かめが通った。down は変数グループだけを消す(Q-13)のも今のまま'
+- at: 2026-11-29T17:22:22.578312+09:00
+  by:
+    kind: agent
+    name: エージェント
+  text: 'C-4 を済みにしました: v0.1.24 を配り、nv self update のあと wrangler-compose --version が 0.1.24 になった。narou_reader の --env production up --dry-run で、アプリの登録(github.com/yusukei/narou_reader)と変数グループを作る計画が出た'
+- at: 2026-11-29T17:22:22.912451+09:00
+  by:
+    kind: agent
+    name: エージェント
+  text: 完了しました
 created_by:
   kind: agent
   name: エージェント
 created_at: 2026-11-29T16:44:40.473249+09:00
-updated_at: 2026-11-29T17:17:37.870886+09:00
-rev: 5
+updated_at: 2026-11-29T17:22:22.912452+09:00
+rev: 7
