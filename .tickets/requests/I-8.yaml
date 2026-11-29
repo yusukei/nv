@@ -1,0 +1,22 @@
+rules_version: 2
+id: I-8
+words: |-
+  wrangler-composeですが、codemagicの展開のみにも使えるように調整できますか？
+  ——
+  ishikawa_yusuke@MBP narou_reader % wrangler-compose --env production up --dry-run
+  nv: エラー: /Users/ishikawa_yusuke/works/VTechStudio/narou_reader にも、その上のフォルダにも package.json がありません
+  wrangler-compose: エラー: Wrangler を読めません。compose ファイルのあるフォルダ(context を書いたならそのフォルダ)の package.json に wrangler がありますか(`nv run npm install --save-dev wrangler@latest`)
+title: Codemagic だけの展開に使う
+said_at: 2026-11-29T16:16:30.681317+09:00
+via: conversation
+recorded_by:
+  kind: agent
+  name: エージェント
+log:
+- at: 2026-11-29T16:16:34.452955+09:00
+  by:
+    kind: agent
+    name: エージェント
+  text: '題を付けました: Codemagic だけの展開に使う'
+updated_at: 2026-11-29T16:16:34.452961+09:00
+rev: 2

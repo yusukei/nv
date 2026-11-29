@@ -212,6 +212,7 @@ STRIPE_KEY=sk_test_...</code></pre>
   <li>変数グループは compose ファイルの設定に従う: 書いたグループを作り、中身を書いたとおりにする。書いていないグループと、書いたグループの中の書いていない変数は消す。グループの名前に環境の名前を入れない(環境の違いは <code>.env.&lt;環境&gt;</code> の値で表す)(利用者の決定 2026-10-30)</li>
   <li><code>environment</code> の値は Secure を付けずに入れ、Codemagic の値と違えば変え、同じなら変えない。<code>secrets</code> の値は Secure を付けて入れ、無いときだけ作り、既にあるものは <code>up --update-secret</code> のときだけ上書きする(REQ-005 と同じ)。値が空になった変数は入れず、既にあれば消す</li>
   <li>手元(<code>--env local</code>)では何もしない。Codemagic のサービスがあれば、手元では何もしないことを知らせる(REQ-018)</li>
+  <li>Cloudflare のサービスが無い compose ファイル(<code>codemagic</code> のサービスだけ)でも使える。そのときは Node・Wrangler・<code>package.json</code>・Cloudflare のログインと <code>CLOUDFLARE_ACCOUNT_ID</code> を求めず、Cloudflare に触れない。リモートの <code>up</code>・<code>down</code>・<code>ps</code> は Codemagic だけを扱い、ほかの操作はすることが無いと知らせる。Worker の無いアプリ(iOS・Android だけ)でも、Codemagic の値を同じ書き方で入れられるようにする(I-8)</li>
   <li><code>down</code> は、その環境の Codemagic のアプリの変数グループを消す(<code>up</code> で作り直せるため。<code>--purge</code> の有無で変わらない)。アプリと <code>CODEMAGIC_APP_ID</code> は残す。アプリは利用者が Web 画面で登録したもので、残せば次の <code>up</code> がそのまま変数グループを入れ直せる。アプリを消したいときは、利用者が Web 画面で消す(利用者の決定 Q-13)。消すグループを示し、リモートの <code>down</code> と同じく環境名の打ち直しで確かめる(REQ-011)</li>
   <li><code>--dry-run</code> は、作る・変える・消すグループと変数を示す。Secure の値は名前と、あるかどうかだけを示す(REQ-014)。<code>ps</code> は、アプリ(ID・名前・リポジトリ)と、グループごとの変数の名前・Secure か・値があるかと、compose ファイルとの違いを示す(REQ-012)</li>
   <li>API トークンも Secure の値も、画面・ログに出さない(REQ-015)。Codemagic がエラーを返したら、その答えを示して止まる。途中で止まったときは、どこまで済んだかを示し、もう一度 <code>up</code> すれば揃う</li>

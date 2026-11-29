@@ -260,4 +260,55 @@ assert [g for g in s["groups"].values() if g["app"] == a2], "ac-2 groups deleted
 # Another up brings ac-1 back on the same app.
 wc_yes ac-1 up >/dev/null
 [[ "$(app_state "$ID1")" == "$AC1" ]] || fail "not the same state after down and up: $(app_state "$ID1")"
+# A compose file with only a codemagic service (I-8): no package.json, no
+# Node on PATH, no Cloudflare login or account. up, down and ps go to
+# Codemagic alone; Node, Wrangler (nor nv) and Cloudflare are never touched.
+ONLY=$(mktemp -d)
+ID3=$(register https://github.com/example/app-only)
+cat > "$ONLY/wrangler-compose.yaml" <<'YAML'
+name: app-only
+services:
+  mobile:
+    type: codemagic
+    groups:
+      store:
+        environment:
+          STORE_DOMAIN: ${WEB_DOMAIN}
+        secrets: [STORE_APP_KEY]
+YAML
+printf 'WEB_DOMAIN=only.example\nSTORE_APP_KEY=only-secret\nCODEMAGIC_API_TOKEN=cm-token\nCODEMAGIC_APP_ID=%s\n' "$ID3" > "$ONLY/.env.prod"
+bare() { (cd "$ONLY" && unset CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID CLOUDFLARE_API_BASE_URL WRANGLER_COMPOSE_NV && PATH=/usr/bin:/bin "$@"); }
+only() { bare "$BIN/wrangler-compose" "$@" 2>&1; }
+cf_before=$(command wc -l < api.log | tr -d ' ')
+n=$(lines)
+out=$(only --env prod --dry-run up) || fail "codemagic-only dry run: $out"
+grep -q '+ create     Codemagic variable group store' <<<"$out" || fail "codemagic-only plan: $out"
+grep -q -e 'Wrangler' -e 'package.json' -e '^nv:' <<<"$out" && fail "codemagic-only reached Node or Wrangler: $out"
+gets_only_since "$n" || fail "codemagic-only dry run changed Codemagic"
+out=$(only --env prod up) || fail "codemagic-only up: $out"
+grep -q 'deployed to environment prod' <<<"$out" || fail "codemagic-only up: $out"
+no_secrets "$out" && ! grep -q 'only-secret' <<<"$out" || fail "codemagic-only up showed a secret: $out"
+want='{"store": {"STORE_APP_KEY": ["only-secret", true], "STORE_DOMAIN": ["only.example", false]}}'
+[[ "$(app_state "$ID3")" == "$want" ]] || fail "codemagic-only groups: $(app_state "$ID3")"
+n=$(lines)
+out=$(only --env prod up)
+[[ $(changes_since "$n") == 0 ]] || fail "codemagic-only second up changed Codemagic"
+grep -q 'plan: nothing to change' <<<"$out" || fail "codemagic-only second up: $out"
+out=$(only --env prod ps) || fail "codemagic-only ps: $out"
+grep -q "^mobile .*codemagic present .*$ID3" <<<"$out" || fail "codemagic-only ps: $out"
+out=$(only --env local up) || fail "codemagic-only local up: $out"
+grep -q 'mobile: the Codemagic service does nothing locally' <<<"$out" || fail "codemagic-only local up: $out"
+for c in logs build backup; do
+  out=$(only --env prod $c) || fail "codemagic-only $c: $out"
+  grep -q 'there is nothing on Cloudflare, so there is nothing to do' <<<"$out" || fail "codemagic-only $c: $out"
+done
+out=$(only --env prod --dry-run down)
+grep -q "Codemagic app $ID3's variable groups: store (the app stays)" <<<"$out" || fail "codemagic-only down dry run: $out"
+if only --env prod down >/dev/null; then fail "codemagic-only down without the retype"; fi
+out=$(bare wc_yes prod down) || fail "codemagic-only down: $out"
+[[ "$(app_state "$ID3")" == '{}' ]] || fail "codemagic-only down left groups: $(app_state "$ID3")"
+[[ $(command wc -l < api.log | tr -d ' ') == "$cf_before" ]] || fail "codemagic-only touched Cloudflare"
+[[ -e "$ONLY/node_modules" || -e "$ONLY/package.json" ]] && fail "codemagic-only made Node files"
+rm -rf "$ONLY"
+
 echo "codemagic smoke test passed"

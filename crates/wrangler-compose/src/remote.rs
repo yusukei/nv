@@ -2700,6 +2700,128 @@ pub fn ps(ctx: &Ctx) -> Result<()> {
     Ok(())
 }
 
+// ------------------------------------------------- codemagic only
+
+/// The codemagic service of `only` (all when empty), for a compose file
+/// with nothing on Cloudflare (REQ-021).
+fn codemagic_of<'a>(ctx: &'a Ctx, only: &[String]) -> Result<Option<(&'a str, &'a crate::compose::Codemagic)>> {
+    let services = ctx.compose.closure(only)?;
+    Ok(services.into_iter().find_map(|s| match &s.kind {
+        Kind::Codemagic(c) => Some((s.name.as_str(), &**c)),
+        _ => None,
+    }))
+}
+
+/// `up` for a compose file with only a codemagic service (REQ-021): the
+/// same Codemagic steps as `up`, with neither Wrangler nor Cloudflare.
+pub fn up_codemagic(ctx: &Ctx, only: &[String], update_secret: bool) -> Result<()> {
+    let Some((svc, c)) = codemagic_of(ctx, only)? else {
+        say(crate::tr!(
+            "環境 {} に展開するものはありません",
+            "nothing to deploy in environment {}",
+            ctx.env
+        ));
+        return Ok(());
+    };
+    let token = crate::codemagic::token(&ctx.compose)?;
+    let id = crate::codemagic::app_id(&ctx.compose, &ctx.env)?;
+    let act = Act::new(ctx.dry_run);
+    let cm = crate::codemagic::Cm::new(token, crate::codemagic::secret_values(c))?;
+    let now = crate::codemagic::read(&cm, &ctx.compose, &id)?;
+    let d = crate::codemagic::diff(c, &now.groups, update_secret);
+    let mut plan = Plan::default();
+    for (sign, what, details) in crate::codemagic::plan(c, &d) {
+        plan.add(sign, what, details);
+    }
+    plan.show();
+    let kept_note = (!d.kept.is_empty()).then(|| {
+        let list: Vec<String> = d.kept.iter().map(|(g, v)| format!("{g}.{v}")).collect();
+        crate::tr!(
+            "既にあるシークレットは入れ直していません({}: {})。値を変えたなら up --update-secret を付けてください",
+            "secrets already there were not set again ({}: {}); if you changed their values, add --update-secret to up",
+            svc,
+            list.join(", ")
+        )
+    });
+    if ctx.dry_run {
+        if let Some(note) = &kept_note {
+            say(note.clone());
+        }
+        say(crate::tr!(
+            "dry-run なので何も変えていません",
+            "dry run: nothing was changed"
+        ));
+        return Ok(());
+    }
+    crate::codemagic::apply(&cm, &act, &now, &d).context(crate::tr!(
+        "Codemagic の途中で止まりました。Codemagic で済んだことは上に示したところまでです。もう一度 up すれば揃います",
+        "stopped part-way on Codemagic; what is shown above was done. Another up finishes the rest"
+    ))?;
+    say(crate::tr!(
+        "環境 {} に展開しました",
+        "deployed to environment {}",
+        ctx.env
+    ));
+    if let Some(note) = &kept_note {
+        say(note.clone());
+    }
+    Ok(())
+}
+
+/// `down` for a compose file with only a codemagic service (REQ-021): its
+/// variable groups go, the app stays.
+pub fn down_codemagic(ctx: &Ctx, only: &[String]) -> Result<()> {
+    let gone = match codemagic_of(ctx, only)? {
+        Some(_) => {
+            let cm = crate::codemagic::Cm::new(crate::codemagic::token(&ctx.compose)?, Vec::new())?;
+            crate::codemagic::read_gone(&cm, &ctx.compose)?.map(|g| (cm, g))
+        }
+        None => None,
+    };
+    let Some((cm, g)) = gone else {
+        say(crate::tr!(
+            "環境 {} に下ろすものはありません",
+            "nothing to take down in environment {}",
+            ctx.env
+        ));
+        return Ok(());
+    };
+    let groups: Vec<&str> = g.groups.iter().map(|x| x.name.as_str()).collect();
+    eprintln!(
+        "  {}",
+        crate::tr!(
+            "Codemagic のアプリ {} の変数グループ: {}(アプリは残します)",
+            "Codemagic app {}'s variable groups: {} (the app stays)",
+            g.id,
+            groups.join(", ")
+        )
+    );
+    if ctx.dry_run {
+        say(crate::tr!(
+            "上を消します。dry-run なので何も変えていません",
+            "the above would be deleted; dry run: nothing was changed"
+        ));
+        return Ok(());
+    }
+    crate::confirm::retype_env(&ctx.env, &crate::tr!("上を消す", "delete the above"))?;
+    crate::codemagic::delete(&cm, &Act::new(false), &g)?;
+    say(crate::tr!("下ろしました", "taken down"));
+    Ok(())
+}
+
+/// `ps` for a compose file with only a codemagic service (REQ-021).
+pub fn ps_codemagic(ctx: &Ctx) -> Result<()> {
+    crate::out!("{:<16} {:<8} {:<10} NAME / URL", "SERVICE", "TYPE", "STATE");
+    let Some((svc, c)) = codemagic_of(ctx, &[])? else {
+        return Ok(());
+    };
+    let cm = crate::codemagic::Cm::new(crate::codemagic::token(&ctx.compose)?, Vec::new())?;
+    for [a, b, st, x] in crate::codemagic::ps_lines(&cm, &ctx.compose, svc, c)? {
+        crate::out!("{:<16} {:<8} {:<10} {}", a, b, st, x);
+    }
+    Ok(())
+}
+
 // ---------------------------------------------------------------- logs
 
 /// `wrangler tail` for each Worker, every line tagged with its service

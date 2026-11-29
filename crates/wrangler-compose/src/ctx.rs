@@ -20,8 +20,9 @@ pub struct Ctx {
     pub compose: Compose,
     /// The project's Wrangler version (part of what decides a bundle).
     pub wrangler_version: String,
-    /// What starts Node and Wrangler (DES-024).
-    pub runner: Runner,
+    /// What starts Node and Wrangler (DES-024); None when the compose file
+    /// has nothing on Cloudflare, so neither is needed (REQ-021).
+    runner: Option<Runner>,
 }
 
 impl Ctx {
@@ -43,7 +44,13 @@ impl Ctx {
         let cwd = std::env::current_dir()?;
         let file = compose::find(&cwd)?;
         let compose = compose::load(&file, env)?;
-        let runner = Runner::find()?;
+        // A compose file with only a codemagic service needs neither Node,
+        // Wrangler nor a package.json (REQ-021).
+        let runner = if compose.uses_cloudflare() {
+            Some(Runner::find()?)
+        } else {
+            None
+        };
         let mut ctx = Ctx {
             env: env.to_string(),
             local: env == "local",
@@ -52,12 +59,24 @@ impl Ctx {
             wrangler_version: String::new(),
             runner,
         };
+        if ctx.runner.is_none() {
+            return Ok(ctx);
+        }
         // nv puts the dependencies in itself; node needs it done (REQ-016).
-        if !ctx.runner.syncs_itself() {
+        if !ctx.runner().syncs_itself() {
             ctx.sync(ctx.project())?;
         }
         ctx.wrangler_version = ctx.check_wrangler()?;
         Ok(ctx)
+    }
+
+    /// The runner. Only a compose file with something on Cloudflare has
+    /// one, and only such a file reaches Node or Wrangler (main.rs sends
+    /// the others to the Codemagic-only operations).
+    pub fn runner(&self) -> &Runner {
+        self.runner
+            .as_ref()
+            .expect("Node and Wrangler are used only when the compose file has something on Cloudflare")
     }
 
     pub fn root(&self) -> &Path {
@@ -88,7 +107,7 @@ impl Ctx {
         I: IntoIterator<Item = S>,
         S: AsRef<OsStr>,
     {
-        let mut cmd = self.runner.wrangler(self.project(), args);
+        let mut cmd = self.runner().wrangler(self.project(), args);
         // Nothing about the project leaves the machine but what the
         // operation itself sends (REQ-006).
         cmd.stdin(Stdio::null())
@@ -102,7 +121,7 @@ impl Ctx {
         I: IntoIterator<Item = S>,
         S: AsRef<OsStr>,
     {
-        let mut cmd = self.runner.node(self.project(), ["-e", script]);
+        let mut cmd = self.runner().node(self.project(), ["-e", script]);
         cmd.args(args).stdin(Stdio::null());
         cmd
     }
@@ -110,7 +129,7 @@ impl Ctx {
     /// Put `folder`'s dependencies in as its package-lock.json says, when
     /// they differ (DES-024).
     pub fn sync(&self, folder: &Path) -> Result<()> {
-        self.runner.sync(folder, &self.tool_dir().join("locks"))
+        self.runner().sync(folder, &self.tool_dir().join("locks"))
     }
 
     /// Run a node script and read the JSON it prints after `@@WC@@`.
@@ -129,7 +148,7 @@ impl Ctx {
             .rsplit_once("@@WC@@")
             .map(|(_, j)| j.trim())
             .ok_or_else(|| {
-                let hint = self.runner.hint_npm("install --save-dev wrangler@latest");
+                let hint = self.runner().hint_npm("install --save-dev wrangler@latest");
                 anyhow!(crate::tr!(
                     "Wrangler を読めません。compose ファイルのあるフォルダ(context を書いたならそのフォルダ)の package.json に wrangler がありますか(`{hint}`)",
                     "cannot load Wrangler; is wrangler in the package.json next to the compose file (or in the context folder)? (`{hint}`)"
@@ -147,7 +166,7 @@ impl Ctx {
 
     fn check_wrangler(&self) -> Result<String> {
         let v = self.node_json(VERSION_JS, std::iter::empty::<&str>())?;
-        let hint = self.runner.hint_npm("install --save-dev wrangler@latest");
+        let hint = self.runner().hint_npm("install --save-dev wrangler@latest");
         if v["missing"].as_bool() == Some(true) {
             bail!(crate::tr!(
                 "compose ファイルのあるフォルダ(context を書いたならそのフォルダ)に wrangler が入っていません(`{hint}`)",

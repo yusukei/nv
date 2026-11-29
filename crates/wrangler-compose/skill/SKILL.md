@@ -49,6 +49,8 @@ on PATH and puts the dependencies in from `package-lock.json` itself.
   `https://codemagic.io/app/<id>`) as `CODEMAGIC_APP_ID` in `.env.<env>`; without it `up` stops before
   touching anything. Ask the user for the id; do not guess it. It also needs `CODEMAGIC_API_TOKEN` from the
   user; never print it. Nothing happens locally, and its variables need no value in `.env.local`.
+  A compose file with only a codemagic service needs no Node, Wrangler, `package.json` or Cloudflare
+  login: remote `up`, `down` and `ps` handle Codemagic alone.
 - `${WC_R2_<SERVICE>_S3}` in a Worker's `environment` is the bucket's S3-compatible endpoint, filled in by
   the tool for local and remote; do not write endpoints per environment by hand.
 - `${WC_R2_<SERVICE>_S3_KEY}` / `${WC_R2_<SERVICE>_S3_SECRET}` in a Worker's `secrets` are the local S3 keys

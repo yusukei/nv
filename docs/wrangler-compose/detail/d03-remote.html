@@ -67,6 +67,7 @@
   <li><code>down</code>: グループをすべて消す。アプリと <code>CODEMAGIC_APP_ID</code> の行は残す(Q-13)。<code>CODEMAGIC_APP_ID</code> が無い・アプリがもう無い(404)・グループが無いときは、Codemagic では何もしない。消す前に、アプリの ID とグループの名前を示し、アプリは残すことを添えて、環境名の打ち直しで確かめる(DES-012 の打ち直しにまとめる)</li>
   <li><code>--dry-run</code>・<code>ps</code>: <code>GET</code> だけを使う。plan は Cloudflare と同じ形(<code>+</code>・<code>~</code>・<code>-</code>・<code>=</code>)で、グループと変数の作る・変える・消すを示す(変わらないグループは数だけ。入れ直さない Secure の値は、Worker のシークレットと同じく終わりの 1 度の知らせにまとめる)。値は秘密でないものだけを前後で示し、Secure の値は「+(Secure)」のように名前だけを示す</li>
   <li>エラー: Codemagic の答えの状態と、本文の <code>message</code> を示して止め、それまでに済んだことを示す(送った値は出さない)。429 は <code>ratelimit-reset</code> の秒数を示して止める。どの段も、もう一度 <code>up</code> すれば揃う(変える前に毎回読み直すので)</li>
+  <li>Codemagic だけ: compose ファイルに <code>codemagic</code> 以外のサービスが無ければ、開くときに起動役を探さず、依存もそろえず、Wrangler の版も読まない(DES-024)。<code>main.rs</code> が操作を Codemagic だけの口へ回す: リモートの <code>up</code> は上の段 (1)(2) だけ(Cloudflare の段と、新しい環境の確かめは無い)、<code>down</code> はグループを消す(打ち直しで確かめる)、<code>ps</code> は Codemagic の行だけ。ほかの操作は、することが無いと 1 行知らせて終わる(I-8)</li>
   <li>手元: <code>--env local</code> では Codemagic に触れず、トークンも読まない。Codemagic のサービスに書いた変数は値が無くても止めない(空として読む。<code>${…}</code> の書き方の誤りは止める)。<code>up</code> の初めに、Codemagic のサービスは手元では何もしないと 1 行知らせる</li>
 </ul>
 </article>

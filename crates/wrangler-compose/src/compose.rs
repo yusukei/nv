@@ -273,6 +273,14 @@ pub enum Target {
 }
 
 impl Compose {
+    /// Whether anything is on Cloudflare: every type but codemagic is.
+    /// Without it, Node, Wrangler and Cloudflare are never touched (REQ-021).
+    pub fn uses_cloudflare(&self) -> bool {
+        self.services
+            .iter()
+            .any(|s| !matches!(s.kind, Kind::Codemagic(_)))
+    }
+
     pub fn service(&self, name: &str) -> Option<&Service> {
         self.services.iter().find(|s| s.name == name)
     }

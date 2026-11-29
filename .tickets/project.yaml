@@ -2,6 +2,6 @@ id: 84db9c9c-31ca-4cde-b37c-cd2657b40adb
 name: wrangler-compose
 format: 1
 counters:
-  request: 7
-  ticket: 10
+  request: 8
+  ticket: 11
   question: 17

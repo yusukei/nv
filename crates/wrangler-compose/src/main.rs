@@ -336,6 +336,11 @@ fn dispatch(cli: Cli) -> Result<()> {
         ));
     };
     let ctx = Ctx::open(&env, cli.dry_run)?;
+    // Only a codemagic service: nothing is on Cloudflare, so neither Node,
+    // Wrangler nor Cloudflare is touched (REQ-021).
+    if !ctx.compose.uses_cloudflare() {
+        return codemagic_only(&ctx, cli.command);
+    }
     // backup and restore go through the environment's data service, which
     // `local` reaches either way (DES-014).
     match (cli.command, ctx.local) {
@@ -380,6 +385,42 @@ fn dispatch(cli: Cli) -> Result<()> {
         (Cmd::Backup { dest }, _) => local::backup(&ctx, dest),
         (Cmd::Restore { drop, from }, _) => local::restore(&ctx, &from, drop),
         (Cmd::Install { .. } | Cmd::Uninstall { .. } | Cmd::Myself { .. }, _) => unreachable!(),
+    }
+}
+
+/// The operations of a compose file with only a codemagic service
+/// (REQ-021): remote up, down and ps go to Codemagic; the rest has nothing
+/// to do.
+fn codemagic_only(ctx: &Ctx, cmd: Cmd) -> Result<()> {
+    match (cmd, ctx.local) {
+        (Cmd::Up { update_secret, services, .. }, false) => {
+            remote::up_codemagic(ctx, &services, update_secret)
+        }
+        (Cmd::Down { services, .. }, false) => remote::down_codemagic(ctx, &services),
+        (Cmd::Ps, false) => remote::ps_codemagic(ctx),
+        (Cmd::Up { services, .. }, true) => {
+            for s in ctx.compose.closure(&services)? {
+                eprintln!(
+                    "wrangler-compose: {}",
+                    tr!(
+                        "{}: Codemagic のサービスは手元では何もしません(Codemagic には触れません)",
+                        "{}: the Codemagic service does nothing locally (Codemagic is not touched)",
+                        s.name
+                    )
+                );
+            }
+            Ok(())
+        }
+        _ => {
+            eprintln!(
+                "wrangler-compose: {}",
+                tr!(
+                    "Cloudflare のサービスが無いので、することはありません(Codemagic のサービスはリモートの環境の up・down・ps で扱います)",
+                    "there is nothing on Cloudflare, so there is nothing to do (the Codemagic service is handled by up, down and ps on a remote environment)"
+                )
+            );
+            Ok(())
+        }
     }
 }
 
