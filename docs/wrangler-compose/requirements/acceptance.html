@@ -193,16 +193,16 @@
 </article>
 <article class="item" id="ac-021"><h3><span class="id">AC-021</span>Codemagic <span class="refs"><a href="write.html#req-021">REQ-021</a></span></h3>
 <ul>
-  <li>試験用のプロジェクトに <code>codemagic</code> のサービス(グループ 2 つ。秘密でない値と Secure の値を両方持つ)を足し、<code>CODEMAGIC_APP_ID</code> の無い <code>.env.ac-1</code> で <code>up</code> すると、Cloudflare にも Codemagic にも触れずに止まり、Web 画面での登録と ID の書き方が示される。Web 画面で登録したアプリの ID を書いて <code>up</code> すると、グループと変数の名前・Secure か・秘密でない値が compose ファイルのとおりになる。アプリは増えも消えもせず、<code>.env.ac-1</code> は書き換わらない</li>
-  <li>何も変えずに 2 度目の <code>up</code> をすると、Codemagic を何も変えない</li>
+  <li>試験用のプロジェクトに <code>codemagic</code> のサービス(グループ 2 つ。秘密でない値と Secure の値を両方持つ)を足し、<code>CODEMAGIC_APP_ID</code> の無い <code>.env.ac-1</code> で <code>up</code> すると、登録することを示して確かめ、Codemagic に GitHub と結んだアプリができ、その ID が <code>.env.ac-1</code> に書き足される(ほかの行はそのまま)。グループと変数の名前・Secure か・秘密でない値が compose ファイルのとおりになる。同じリポジトリのアプリが Codemagic に既にあれば、登録せずに止まり、その ID を示す</li>
+  <li>何も変えずに 2 度目の <code>up</code> をすると、アプリを増やさず、Codemagic を何も変えない</li>
   <li>秘密でない値を <code>.env.ac-1</code> で変えて <code>up</code> すると変わる。Secure の値を変えて <code>up</code> しても変わらず、そのことと <code>--update-secret</code> が示される。<code>up --update-secret</code> で入れ直される</li>
   <li>compose ファイルからグループを 1 つと、もう 1 つのグループの変数を 1 つ消して <code>up</code> すると、どちらも Codemagic から消える。Codemagic の画面でグループを足して <code>up</code> すると、そのグループも消える</li>
-  <li>別の環境(<code>--env ac-2</code>)で <code>up</code> すると、<code>ac-2</code> の <code>CODEMAGIC_APP_ID</code> のアプリにグループができ、<code>ac-1</code> のアプリとグループは変わらない</li>
+  <li>別の環境(<code>--env ac-2</code>)で <code>up</code> すると、別のリポジトリの別のアプリができ、<code>ac-1</code> のアプリとグループは変わらない</li>
   <li><code>down</code> のあと、<code>ac-1</code> のグループが Codemagic に残らず、アプリと <code>.env.ac-1</code> の <code>CODEMAGIC_APP_ID</code> は残る。<code>ac-2</code> のグループは残る。もう一度 <code>up</code> すると、同じアプリで同じ状態に戻る</li>
-  <li><code>--dry-run up</code> は、グループと変数の作る・変える・消すを示し、Codemagic を変えない。<code>ps</code> はアプリと変数の状態を示す。どちらにも、API トークンと Secure の値が出ない</li>
+  <li><code>--dry-run up</code> は、登録・グループと変数の作る・変える・消すを示し、Codemagic を変えない。<code>ps</code> はアプリと変数の状態を示す。どちらにも、API トークンと Secure の値が出ない</li>
   <li><code>--env local up</code> は Codemagic に触れず、手元では何もしないことを知らせる</li>
-  <li><code>codemagic</code> のサービスだけの compose ファイルを、<code>package.json</code> の無いフォルダに置き、PATH に Node も nv も無く、Cloudflare のログインも <code>CLOUDFLARE_ACCOUNT_ID</code> も無いまま、<code>--dry-run up</code>・<code>up</code>・<code>ps</code>・<code>down</code> すると、上と同じく Codemagic が compose ファイルのとおりになり(<code>down</code> はグループを消す)、Cloudflare の API は 1 度も呼ばれず、<code>node_modules</code> もできない。<code>logs</code>・<code>build</code>・<code>backup</code> は、することが無いと知らせて終わる</li>
-  <li>失敗: <code>CODEMAGIC_API_TOKEN</code> が無い、または誤っていると、Codemagic に触れる前、または Codemagic の答えを示して止まる。<code>CODEMAGIC_APP_ID</code> のアプリが Codemagic に無いと、何もせずに止まり、ID を直すよう示す。知らないキーを書く・<code>secrets</code> に値をそのまま書くと、何もせずに止まり、場所と理由を示す</li>
+  <li><code>codemagic</code> のサービスだけの compose ファイルを、<code>package.json</code> の無いフォルダに置き、PATH に Node も nv も無く、Cloudflare のログインも <code>CLOUDFLARE_ACCOUNT_ID</code> も無いまま、<code>--dry-run up</code>・<code>up</code>・<code>ps</code>・<code>down</code> すると、上と同じく Codemagic が compose ファイルのとおりになり(<code>down</code> はグループを消す)、アプリが無ければ git の origin のリポジトリで登録され、Cloudflare の API は 1 度も呼ばれず、<code>node_modules</code> もできない。<code>logs</code>・<code>build</code>・<code>backup</code> は、することが無いと知らせて終わる</li>
+  <li>失敗: <code>CODEMAGIC_API_TOKEN</code> が無い、または誤っていると、Codemagic に触れる前、または Codemagic の答えを示して止まる。<code>CODEMAGIC_APP_ID</code> のアプリが Codemagic に無いと、何もせずに止まり、行を消せば登録し直すと示す。非公開のリポジトリを読む資格が無い・誤っている、Codemagic の GitHub App がリポジトリに届かない(登録したアプリを消して止まる)と、ID を書かずに止まる。知らないキーを書く・<code>secrets</code> に値をそのまま書くと、何もせずに止まり、場所と理由を示す</li>
 </ul>
 </article>
 <article class="item" id="ac-022"><h3><span class="id">AC-022</span>Node・npm と nv <span class="refs"><a href="common.html#req-022">REQ-022</a></span></h3>

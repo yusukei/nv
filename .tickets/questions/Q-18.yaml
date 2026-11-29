@@ -1,0 +1,45 @@
+id: Q-18
+state: withdrawn
+question: Codemagic のアプリが無いときに up が作る形を、次の案で進めてよいですか
+background: |-
+  【何の話か】compose ファイルの type: codemagic のサービスを up したとき、その環境の Codemagic のアプリ(.env.<環境> の CODEMAGIC_APP_ID)が無い場合の動きです。いまは何もせずに止まり、Web 画面で登録して ID を書くよう案内します。これを、道具がアプリを作る形に戻します。
+
+  【いまどうなっているか】10/30 までは up がアプリを作っていました。I-5(「SSH鍵は使わないので、登録の機能は削除して下さい。Webから登録し、IDを設定するよう案内を出して下さい」)で外しました。narou_reader の compose には登録するリポジトリの URL(repository)が書かれていません。git の origin は https://github.com/yusukei/narou_reader.git です。
+
+  【案】(1) CODEMAGIC_APP_ID が無ければ、up がアプリを作る。作るリポジトリは compose の repository、書いていなければ compose のフォルダの git の origin。(2) Web 画面の「GitHub から追加」と同じ、GitHub と結んだアプリとして作る。そのために GitHub でリポジトリの情報を読む。資格は GITHUB_TOKEN、無ければ git に入っている資格(macOS のキーチェーンなど)を使う。SSH 鍵は使わない。(3) 作ったアプリの ID は .env.<環境> に CODEMAGIC_APP_ID として書き足し、そのことを知らせる。(4) --dry-run では「+ 作る Codemagic のアプリ github.com/yusukei/narou_reader」と示し、変数グループもすべて作るものとして示す。作る前には、新しい環境の初めての up と同じく、環境名の打ち直しで確かめる。(5) down はいまのままで、アプリは消さない(Q-13)。
+
+  【確かめたこと・気をつける点】本物の Codemagic で 10/30 に確かめたことが 2 つあります。URL だけを送ると、GitHub と結ばれていない「Manually added」のアプリができ、非公開のリポジトリではビルドできません。また Codemagic は 1 つのリポジトリに 1 つしかアプリを持たず、2 度目に作ろうとすると既にあるアプリを返します。そのため、production と staging が同じリポジトリだと、2 つの環境が 1 つのアプリを取り合います。そうなると、片方の down がもう片方の変数グループも消します。これを避けるため、同じリポジトリのアプリが既にあるときの扱いを決めておく必要があります。
+intent: アプリを作る機能を戻すにあたり、作り方・ID の置き場・既にあるアプリの扱いを決め、REQ-021 を書き直したい
+options:
+- key: a
+  label: 案のとおり。同じリポジトリのアプリが Codemagic に既にあれば、作らずに止まり、その ID を示す
+  effect: 初めての up でアプリができ、ID も .env に入ります。手作業は要りません。Web 画面などで既に登録したリポジトリの場合は、示された ID を利用者が .env に書きます(1 度だけ)。2 つの環境が知らずに同じアプリを使う事故は起きません。
+- key: b
+  label: 案のとおり。同じリポジトリのアプリが既にあれば、そのアプリをこの環境に使い、ID を .env に書き足す
+  effect: 既に登録したリポジトリでも手作業が要りません。ただ、production と staging が同じリポジトリだと、2 つの環境が黙って 1 つのアプリを使います。変数グループが混ざり、片方の down でもう片方のグループも消えます。
+- key: c
+  label: 直してほしいところがある(回答に書く)
+  effect: 書いてもらったところを直して、もう一度確かめてもらいます。進むのはそのあとになります。
+recommend: a
+why: 手作業がいちばん少ないのは b ですが、環境どうしでアプリを取り合う事故を黙って起こします。a なら、ふつうの場合(まだ登録していないリポジトリ)は手作業なしで進みます。既にあるときだけ 1 度 ID を書けば済み、事故も起きません。作り方は 10/30 に本物の Codemagic で確かめた形(GitHub と結んで作る)を使うので、ビルドできないアプリができることもありません。
+docs:
+- path: docs/wrangler-compose/requirements/write.html
+  anchor: req-021
+  quote: 道具はアプリを登録しない。CODEMAGIC_APP_ID が無ければ、リモートの up は何もせずに止まり、Web 画面で登録すること、ID の見つけ方(アプリの URL https://codemagic.io/app/<ID>)、書く場所を示す。
+- path: .tickets/requests/I-5.yaml
+  quote: SSH鍵は使わないので、登録の機能は削除して下さい。
+- path: .tickets/tickets/T-6.yaml
+  quote: URL だけの POST /apps は、GitHub App が届くリポジトリでも必ず generic(Manually added)になる(本物で確かめた)。
+request: I-8
+asked_by:
+  kind: agent
+  name: エージェント
+withdrawn:
+  reason: 利用者の指摘で、I-5 の「登録の機能は削除」は SSH 鍵の話で、アプリの登録は消すべきでなかったと分かった。I-5 より前の仕様(アプリを作る。同じリポジトリのアプリが既にあれば止めて ID を示す)に戻すので、この問いは要らない
+  at: 2026-11-29T16:44:40.226279+09:00
+  by:
+    kind: agent
+    name: エージェント
+created_at: 2026-11-29T16:42:41.939266+09:00
+updated_at: 2026-11-29T16:44:40.226280+09:00
+rev: 2

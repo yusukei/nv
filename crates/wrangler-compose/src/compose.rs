@@ -24,9 +24,14 @@ pub struct Compose {
     pub account_id: Option<String>,
     /// Codemagic (REQ-021), for remote environments only: the API token and
     /// the environment's app id, each from the environment, else
-    /// `.env.<env>` (DES-022).
+    /// `.env.<env>`. `app_id_from_env` says the id came from the
+    /// environment, so `.env.<env>` is not rewritten (DES-022).
     pub codemagic_token: Option<String>,
     pub codemagic_app_id: Option<String>,
+    pub codemagic_app_id_from_env: bool,
+    /// GITHUB_TOKEN (environment, else `.env.<env>`), for reading a private
+    /// GitHub repository before registering it on Codemagic (DES-022).
+    pub github_token: Option<String>,
     /// The local S3-compatible API keys (REQ-009): random per project, kept
     /// in `.wrangler/compose/local/s3-keys.json`. None for other environments.
     pub local_s3: Option<S3Keys>,
@@ -236,6 +241,7 @@ pub struct Container {
 /// Cloudflare, and nothing locally.
 #[derive(Debug, Default)]
 pub struct Codemagic {
+    pub repository: String,
     /// In the compose file's order.
     pub groups: Vec<VarGroup>,
 }
@@ -653,12 +659,16 @@ pub fn load(file: &Path, env: &str) -> Result<Compose> {
     // (DES-022).
     let from_env = |name: &str| std::env::var(name).ok().filter(|v| !v.is_empty());
     let from_file = |name: &str| file_vars.get(name).filter(|v| !v.is_empty()).cloned();
-    let (codemagic_token, codemagic_app_id) = if env == "local" {
-        (None, None)
+    let (codemagic_token, codemagic_app_id, codemagic_app_id_from_env, github_token) = if env == "local" {
+        (None, None, false, None)
     } else {
+        let env_id = from_env("CODEMAGIC_APP_ID");
+        let from = env_id.is_some();
         (
             from_env("CODEMAGIC_API_TOKEN").or_else(|| from_file("CODEMAGIC_API_TOKEN")),
-            from_env("CODEMAGIC_APP_ID").or_else(|| from_file("CODEMAGIC_APP_ID")),
+            env_id.or_else(|| from_file("CODEMAGIC_APP_ID")),
+            from,
+            from_env("GITHUB_TOKEN").or_else(|| from_file("GITHUB_TOKEN")),
         )
     };
     let vars = Vars(file_vars);
@@ -710,6 +720,8 @@ pub fn load(file: &Path, env: &str) -> Result<Compose> {
     compose.account_id = account_id;
     compose.codemagic_token = codemagic_token;
     compose.codemagic_app_id = codemagic_app_id;
+    compose.codemagic_app_id_from_env = codemagic_app_id_from_env;
+    compose.github_token = github_token;
     if env == "local" {
         compose.local_s3 = Some(local_s3_keys(&root)?);
     }
@@ -1279,6 +1291,8 @@ impl Checker {
             account_id: None,
             codemagic_token: None,
             codemagic_app_id: None,
+            codemagic_app_id_from_env: false,
+            github_token: None,
             local_s3: None,
             services,
         })
@@ -1441,13 +1455,22 @@ impl Checker {
         out
     }
 
-    /// A codemagic service (REQ-021): the variable groups, each with `environment` and `secrets` already in
+    /// A codemagic service (REQ-021): the repository to register (empty:
+    /// the git origin) and the
+    /// variable groups, each with `environment` and `secrets` already in
     /// the mapping form (`docker_forms`).
     fn codemagic(&mut self, at: &str, o: &Map<String, Value>) -> Codemagic {
         self.unknown_keys(at, o, CODEMAGIC_KEYS);
         let mut c = Codemagic::default();
-        // `repository` was for registering the app, which the tool no
-        // longer does (I-5); a compose file that still has it is read as is.
+        match o.get("repository") {
+            // Without it, the git origin of the compose file's folder (I-8).
+            Some(Value::String(r)) => c.repository = r.trim().to_string(),
+            None => {}
+            Some(_) => self.err(
+                &format!("{at}.repository"),
+                crate::tr!("文字列にしてください", "must be a string"),
+            ),
+        }
         let groups = match o.get("groups") {
             None => Map::new(),
             Some(Value::Object(m)) => m.clone(),
@@ -3589,6 +3612,7 @@ services:
         let Kind::Codemagic(m) = &c.service("mobile").unwrap().kind else {
             panic!()
         };
+        assert_eq!(m.repository, "https://github.com/example/shop");
         let names: Vec<&str> = m.groups.iter().map(|g| g.name.as_str()).collect();
         assert_eq!(names, ["store", "firebase"]);
         assert_eq!(m.groups[0].environment["STORE_DOMAIN"], "shop.example");
@@ -3600,17 +3624,6 @@ services:
         assert!(resource_keys(c.service("mobile").unwrap()).is_empty());
         // The token is never read locally.
         assert_eq!(c.codemagic_token, None);
-        // `repository` is no longer needed (I-5), and still read when written.
-        let without = format!(
-            "{ONE_WORKER}{}",
-            CODEMAGIC.replace("    repository: https://github.com/example/shop\n", "")
-        );
-        assert_ne!(without, yaml);
-        assert!(
-            project(&without, Some("WEB_DOMAIN=d\nSTORE_APP_KEY=k\nFIREBASE_KEY=f\n"))
-                .1
-                .is_ok()
-        );
     }
 
     #[test]
@@ -3651,6 +3664,7 @@ services:
     fn codemagic_mistakes_stop_with_where_and_why() {
         let env = Some("WEB_DOMAIN=d\nSTORE_APP_KEY=k\nFIREBASE_KEY=f\n");
         for (from, to, want) in [
+            ("    repository: https://github.com/example/shop\n", "    repository: [x]\n", "mobile.repository"),
             ("    groups:\n", "    branch: main\n    groups:\n", "mobile.branch"),
             ("        secrets: [STORE_APP_KEY]\n", "        secrets: { STORE_APP_KEY: raw-1 }\n", "mobile.groups.store.secrets.STORE_APP_KEY"),
             ("        secrets: [STORE_APP_KEY]\n", "        secrets: [STORE_APP_KEY=raw-1]\n", "mobile.groups.store.secrets"),

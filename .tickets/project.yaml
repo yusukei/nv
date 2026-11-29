@@ -3,5 +3,5 @@ name: wrangler-compose
 format: 1
 counters:
   request: 8
-  ticket: 11
-  question: 17
+  ticket: 12
+  question: 18

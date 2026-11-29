@@ -1,0 +1,62 @@
+id: T-12
+title: I-5 で取り違えて消した Codemagic のアプリの登録を戻す
+state: doing
+criteria:
+- id: C-1
+  text: CODEMAGIC_APP_ID が無ければ up が GitHub と結んだアプリを作り、ID を .env に書き足す(I-5 より前と同じ)
+  state: met
+  evidence:
+    how: I-5 より前の登録(GitHub を読んで GitHub と結んだアプリで登録・同じリポジトリのアプリがあれば止めて ID を示す・GitHub App が届かなければ消して止まる・ID を .env に書き足す)を戻し、codemagic-smoke.sh がその流れを確かめて通った。repository を省けば git の origin を使う
+    at: 2026-11-29T17:17:36.491326+09:00
+    by:
+      kind: agent
+      name: エージェント
+- id: C-2
+  text: codemagic だけの compose でも同じに動く
+  state: met
+  evidence:
+    how: codemagic-smoke.sh の Codemagic だけの段で、git の origin のリポジトリでアプリが登録され、ID が .env.prod に書き足され、Cloudflare の API は 1 度も呼ばれなかった
+    at: 2026-11-29T17:17:37.304697+09:00
+    by:
+      kind: agent
+      name: エージェント
+- id: C-3
+  text: T-9 の計画の表示は今のまま
+  state: met
+  evidence:
+    how: 変わらない行を出さない計画の表示はそのまま。remote-smoke.sh・codemagic-smoke.sh の計画の確かめが通った。down は変数グループだけを消す(Q-13)のも今のまま
+    at: 2026-11-29T17:17:37.870880+09:00
+    by:
+      kind: agent
+      name: エージェント
+- id: C-4
+  text: 手元の環境を新しい版に更新した
+  state: open
+request: I-8
+log:
+- at: 2026-11-29T16:44:40.516488+09:00
+  by:
+    kind: agent
+    name: エージェント
+  text: 取りかかりました
+- at: 2026-11-29T17:17:36.491335+09:00
+  by:
+    kind: agent
+    name: エージェント
+  text: 'C-1 を済みにしました: I-5 より前の登録(GitHub を読んで GitHub と結んだアプリで登録・同じリポジトリのアプリがあれば止めて ID を示す・GitHub App が届かなければ消して止まる・ID を .env に書き足す)を戻し、codemagic-smoke.sh がその流れを確かめて通った。repository を省けば git の origin を使う'
+- at: 2026-11-29T17:17:37.304702+09:00
+  by:
+    kind: agent
+    name: エージェント
+  text: 'C-2 を済みにしました: codemagic-smoke.sh の Codemagic だけの段で、git の origin のリポジトリでアプリが登録され、ID が .env.prod に書き足され、Cloudflare の API は 1 度も呼ばれなかった'
+- at: 2026-11-29T17:17:37.870885+09:00
+  by:
+    kind: agent
+    name: エージェント
+  text: 'C-3 を済みにしました: 変わらない行を出さない計画の表示はそのまま。remote-smoke.sh・codemagic-smoke.sh の計画の確かめが通った。down は変数グループだけを消す(Q-13)のも今のまま'
+created_by:
+  kind: agent
+  name: エージェント
+created_at: 2026-11-29T16:44:40.473249+09:00
+updated_at: 2026-11-29T17:17:37.870886+09:00
+rev: 5

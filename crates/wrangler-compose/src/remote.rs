@@ -696,17 +696,14 @@ pub fn up(
     update_secret: bool,
 ) -> Result<()> {
     let services = ctx.compose.closure(only)?;
-    // The codemagic service: its token and app id are checked before
-    // anything on Cloudflare or Codemagic is touched (DES-022).
+    // The codemagic service: its token is checked before anything on
+    // Cloudflare or Codemagic is touched (DES-022).
     let codemagic = services.iter().find_map(|s| match &s.kind {
         Kind::Codemagic(c) => Some((s.name.as_str(), &**c)),
         _ => None,
     });
     let cm_token = match codemagic {
-        Some(_) => Some((
-            crate::codemagic::token(&ctx.compose)?,
-            crate::codemagic::app_id(&ctx.compose, &ctx.env)?,
-        )),
+        Some(_) => Some(crate::codemagic::token(&ctx.compose)?),
         None => None,
     };
     let has_containers = services
@@ -757,9 +754,9 @@ pub fn up(
         && !n.resources.iter().any(|r| seen.has(r));
     // What Codemagic has, read with GET only (DES-022).
     let cm = match (codemagic, cm_token) {
-        (Some((_, c)), Some((t, id))) => {
+        (Some((_, c)), Some(t)) => {
             let cm = crate::codemagic::Cm::new(t, crate::codemagic::secret_values(c))?;
-            let now = crate::codemagic::read(&cm, &ctx.compose, &id)?;
+            let now = crate::codemagic::read(&cm, &ctx.compose, c)?;
             let d = crate::codemagic::diff(c, &now.groups, update_secret);
             Some((cm, now, d))
         }
@@ -775,6 +772,12 @@ pub fn up(
             "environment {} does not exist on Cloudflare yet; it will be created",
             ctx.env
         ));
+    }
+    // A new Codemagic app, like a new environment (REQ-015).
+    if let (Some((svc, _)), Some((_, now, _))) = (codemagic, &cm)
+        && now.app_id.is_none()
+    {
+        asks.push(crate::codemagic::new_app_ask(svc, &ctx.env, now));
     }
     // Durable Object classes gone from the compose file: deleted (with
     // their data) or kept, as the user chooses on the spot (REQ-010).
@@ -1042,8 +1045,8 @@ pub fn up(
             );
         }
     }
-    if let (Some((svc, c)), Some((_, _, d))) = (codemagic, &cm) {
-        for (sign, what, details) in crate::codemagic::plan(c, d) {
+    if let (Some((svc, c)), Some((_, now, d))) = (codemagic, &cm) {
+        for (sign, what, details) in crate::codemagic::plan(svc, now, c, d) {
             plan.add(sign, what, details);
         }
         if !d.kept.is_empty() {
@@ -1304,7 +1307,7 @@ pub fn up(
     // Codemagic after Cloudflare: a stop on Cloudflare leaves it untouched
     // (DES-022).
     if let Some((cm, now, d)) = &cm {
-        crate::codemagic::apply(cm, &act, now, d).context(crate::tr!(
+        crate::codemagic::apply(cm, &act, &ctx.compose, now, d).context(crate::tr!(
             "Codemagic の途中で止まりました。Cloudflare の展開は済んでいます。Codemagic で済んだことは上に示したところまでです。もう一度 up すれば揃います",
             "stopped part-way on Codemagic; Cloudflare is deployed, and on Codemagic what is shown above was done. Another up finishes the rest"
         ))?;
@@ -2724,13 +2727,19 @@ pub fn up_codemagic(ctx: &Ctx, only: &[String], update_secret: bool) -> Result<(
         return Ok(());
     };
     let token = crate::codemagic::token(&ctx.compose)?;
-    let id = crate::codemagic::app_id(&ctx.compose, &ctx.env)?;
     let act = Act::new(ctx.dry_run);
     let cm = crate::codemagic::Cm::new(token, crate::codemagic::secret_values(c))?;
-    let now = crate::codemagic::read(&cm, &ctx.compose, &id)?;
+    let now = crate::codemagic::read(&cm, &ctx.compose, c)?;
     let d = crate::codemagic::diff(c, &now.groups, update_secret);
+    // A new app, like a new environment (REQ-015).
+    if now.app_id.is_none() {
+        say(crate::codemagic::new_app_ask(svc, &ctx.env, &now));
+        if !ctx.dry_run {
+            crate::confirm::retype_env(&ctx.env, &crate::tr!("これを進める", "go ahead with this"))?;
+        }
+    }
     let mut plan = Plan::default();
-    for (sign, what, details) in crate::codemagic::plan(c, &d) {
+    for (sign, what, details) in crate::codemagic::plan(svc, &now, c, &d) {
         plan.add(sign, what, details);
     }
     plan.show();
@@ -2753,7 +2762,7 @@ pub fn up_codemagic(ctx: &Ctx, only: &[String], update_secret: bool) -> Result<(
         ));
         return Ok(());
     }
-    crate::codemagic::apply(&cm, &act, &now, &d).context(crate::tr!(
+    crate::codemagic::apply(&cm, &act, &ctx.compose, &now, &d).context(crate::tr!(
         "Codemagic の途中で止まりました。Codemagic で済んだことは上に示したところまでです。もう一度 up すれば揃います",
         "stopped part-way on Codemagic; what is shown above was done. Another up finishes the rest"
     ))?;
