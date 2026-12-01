@@ -85,7 +85,7 @@ def route(method, path, raw, headers):
 
 def app_json(i, app):
     return {"_id": i, "appName": app["name"],
-            "repository": {"id": app["gid"], "htmlUrl": app["repo"], "provider": app["provider"]}}
+            "repository": {"htmlUrl": app["repo"]}}
 
 
 def respond(method, p, q, j):
@@ -98,7 +98,7 @@ def respond(method, p, q, j):
             return 400, {"message": "repositoryUrl is required"}
         i = new_id()
         name = re.sub(r"\.git$", "", repo.rstrip("/").rsplit("/", 1)[-1])
-        S["apps"][i] = {"repo": repo, "name": name, "gid": None, "provider": "generic"}
+        S["apps"][i] = {"repo": repo, "name": name}
         return 200, {"_id": i, "appName": name}
     m = re.fullmatch(r"/apps/([^/]+)", p)
     if m:
