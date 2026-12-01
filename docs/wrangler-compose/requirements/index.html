@@ -95,7 +95,7 @@
 <tr><th><code>down</code></th><td>依存の逆の順に下ろす</td><td><span class="badge yes">残す</span></td><td>リモートは環境名を打ち直す。手元は確かめない</td><td>REQ-011</td></tr>
 <tr><th><code>down --purge</code></th><td>下ろす</td><td><span class="badge no">消す</span></td><td><span class="badge warn">環境名を打ち直す</span>(手元も)</td><td>REQ-011・015</td></tr>
 </tbody></table>
-<p class="lead">消す操作は、消すものを示してから環境名の打ち直しで確かめる。打ち直しを受けられない場(CI など)では止まる。Codemagic のアプリが無ければ <code>up</code> が作る。変数グループは Worker と同じく作り直せるもので、<code>up</code> で compose ファイルのとおりにし、<code>down</code> で消す(アプリは残す。REQ-021)。</p>
+<p class="lead">消す操作は、消すものを示してから環境名の打ち直しで確かめる。打ち直しを受けられない場(CI など)では止まる。Codemagic のアプリが無ければ <code>up</code> が作る。変数グループは Worker と同じく作り直せるもので、<code>up</code> で compose ファイルのとおりにし、<code>down</code> で消す。アプリは <code>down --purge</code> のときだけ消す(REQ-021)。</p>
 
 </section>
 <section class="section"><h2 id="req-list">要求の一覧</h2><p class="lead">番号を押すと本文へ移る。右は載っているページ。</p><div class="rqbox"><ul class="rq">

@@ -142,8 +142,8 @@ pub fn append_line(path: &Path, name: &str, value: &str) -> Result<()> {
     replace(path, &text)
 }
 
-/// Removes the lines starting with `NAME=`, and nothing else.
-#[cfg(test)]
+/// Removes the lines starting with `NAME=`, and nothing else (down --purge
+/// takes CODEMAGIC_APP_ID out once its app is gone).
 pub fn remove_lines(path: &Path, name: &str) -> Result<()> {
     let Ok(text) = std::fs::read_to_string(path) else {
         return Ok(());

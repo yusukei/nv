@@ -343,6 +343,20 @@ grep -q "Codemagic app $ID3's variable groups: store (the app stays)" <<<"$out" 
 if only --env prod down >/dev/null; then fail "codemagic-only down without the retype"; fi
 out=$(bare wc_yes prod down) || fail "codemagic-only down: $out"
 [[ "$(app_state "$ID3")" == '{}' ]] || fail "codemagic-only down left groups: $(app_state "$ID3")"
+grep -q "^CODEMAGIC_APP_ID=$ID3$" "$ONLY/.env.prod" || fail "down removed the id line"
+[[ $(state | python3 -c 'import json,sys; print(sys.argv[1] in json.load(sys.stdin)["apps"])' "$ID3") == True ]] || fail "down deleted the app"
+# down --purge deletes the app too and takes its id line out of .env (REQ-011).
+up_again=$(bare wc_yes prod up) || fail "codemagic-only up before purge: $up_again"
+out=$(only --env prod --dry-run down --purge)
+grep -q "Codemagic app $ID3 and its variable groups: store" <<<"$out" || fail "codemagic-only purge dry run: $out"
+[[ $(state | python3 -c 'import json,sys; print(sys.argv[1] in json.load(sys.stdin)["apps"])' "$ID3") == True ]] || fail "the purge dry run deleted the app"
+if only --env prod down --purge >/dev/null; then fail "codemagic-only down --purge without the retype"; fi
+out=$(bare wc_yes prod down --purge) || fail "codemagic-only down --purge: $out"
+grep -q "removed the CODEMAGIC_APP_ID line" <<<"$out" || fail "id line removal not said: $out"
+[[ $(state | python3 -c 'import json,sys; print(sys.argv[1] in json.load(sys.stdin)["apps"])' "$ID3") == False ]] || fail "down --purge left the app"
+[[ "$(app_state "$ID3")" == '{}' ]] || fail "down --purge left groups"
+grep -q CODEMAGIC_APP_ID "$ONLY/.env.prod" && fail "down --purge left the id line: $(cat "$ONLY/.env.prod")"
+grep -q 'only-secret' "$ONLY/.env.prod" || fail "down --purge changed other lines"
 [[ $(command wc -l < api.log | tr -d ' ') == "$cf_before" ]] || fail "codemagic-only touched Cloudflare"
 [[ -e "$ONLY/node_modules" || -e "$ONLY/package.json" ]] && fail "codemagic-only made Node files"
 rm -rf "$ONLY"

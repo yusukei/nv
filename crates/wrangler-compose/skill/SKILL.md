@@ -45,7 +45,8 @@ on PATH and puts the dependencies in from `package-lock.json` itself.
   value in `.env.<env>`, run `up --update-secret`. The same goes for Codemagic's Secure values.
 - A `type: codemagic` service registers the environment's Codemagic app on the first remote `up` (with the
   retype) and writes `CODEMAGIC_APP_ID` into `.env.<env>`, then puts the compose file's `groups` into its
-  variable groups; `down` deletes those groups only (the app and the id stay). The repository is
+  variable groups; `down` deletes those groups only (the app and the id stay);
+  `down --purge` deletes the app too and removes the `CODEMAGIC_APP_ID` line. The repository is
   `repository`, else git's origin (read from git's config). If Codemagic already has an app for the repository, `up` stops and names its id; ask the
   user before writing it to `CODEMAGIC_APP_ID`. It also needs `CODEMAGIC_API_TOKEN` from the user; never
   print it. Nothing happens locally, and its variables need no value in `.env.local`.

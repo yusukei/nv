@@ -99,7 +99,7 @@ wrangler-compose --env production up         # 同じものを本番へ展開す
   <li>リモートの <code>down --purge</code> は、下ろすサービスのコンテナのイメージ(道具が名前を決めたもの)を Cloudflare のレジストリからも消す。前の <code>down</code> で Worker がもう無くても、compose ファイルのコンテナのものは消す。利用者が自分で置いたイメージ(<code>image</code> にレジストリのイメージとして書いたもの)と、展開した PC の Docker に残るイメージは消さない(利用者の決定 2026-10-13)</li>
   <li>サービスを指定しない <code>down --purge</code> は、名前がこの環境のもの(<code>&lt;プロジェクト&gt;--&lt;環境&gt;--</code> で始まる)の Worker と資源をすべて消す。compose ファイルから消したものも含み、環境に何も残らない(利用者の決定 2026-10-13)</li>
   <li>消す前に消すもの(Worker・資源の名前。手元は中身の数も。リモートは中身の数を出さない(利用者の決定 2026-10-13))を示し、環境名を打ち直して確かめる(手元の <code>--purge</code> も)。打ち直しを受けられない場では止まる。リモートの <code>down</code> は Worker を消すので、<code>--purge</code> が無くても確かめる。手元の <code>down</code>(データを消さない)は確かめない</li>
-  <li>Codemagic のサービスは、<code>down</code> でその環境の Codemagic のアプリの変数グループを消す。アプリと <code>CODEMAGIC_APP_ID</code> は残す(<code>--purge</code> の有無で変わらない)(REQ-021)</li>
+  <li>Codemagic のサービスは、<code>down</code> でその環境の Codemagic のアプリの変数グループを消す。アプリと <code>CODEMAGIC_APP_ID</code> は残す。<code>down --purge</code> は、アプリも消し、<code>CODEMAGIC_APP_ID</code> の行も消す(REQ-021)</li>
 </ul>
 </article>
 <article class="item" id="req-012"><h3><span class="id">REQ-012</span>ps・logs</h3>

@@ -288,6 +288,12 @@ impl Cm {
             })
     }
 
+    /// Not in Codemagic's documents, but answers 202 (measured 2026-10-30).
+    pub fn delete_app(&self, id: &str) -> Result<()> {
+        self.call("DELETE", &format!("{}/apps/{id}", self.api), None)?;
+        Ok(())
+    }
+
     /// The app's groups with their variables.
     pub fn groups(&self, app: &str) -> Result<Vec<Group>> {
         let mut out = Vec::new();
@@ -850,16 +856,18 @@ pub fn secret_values(want: &Codemagic) -> Vec<String> {
 
 // ---------------------------------------------------------------- down
 
-/// What down deletes: the app's variable groups. The app and the
-/// CODEMAGIC_APP_ID line stay (Q-13): the app was registered on the web
-/// screen, and the next up puts the groups back on it. None when there is
-/// nothing to delete.
+/// What down deletes: the app's variable groups, and with --purge the app
+/// itself and its CODEMAGIC_APP_ID line too (REQ-011, REQ-021). Without
+/// --purge the app and the line stay, so the next up puts the groups back
+/// on it. None when there is nothing to delete.
 pub struct Gone {
     pub id: String,
     pub groups: Vec<Group>,
+    /// --purge: the app goes too.
+    pub app: bool,
 }
 
-pub fn read_gone(cm: &Cm, c: &Compose) -> Result<Option<Gone>> {
+pub fn read_gone(cm: &Cm, c: &Compose, purge: bool) -> Result<Option<Gone>> {
     let Some(id) = c.codemagic_app_id.clone() else {
         return Ok(None);
     };
@@ -867,10 +875,42 @@ pub fn read_gone(cm: &Cm, c: &Compose) -> Result<Option<Gone>> {
         return Ok(None);
     }
     let groups = cm.groups(&id)?;
-    Ok((!groups.is_empty()).then_some(Gone { id, groups }))
+    Ok((purge || !groups.is_empty()).then_some(Gone {
+        id,
+        groups,
+        app: purge,
+    }))
 }
 
-pub fn delete(cm: &Cm, act: &Act, g: &Gone) -> Result<()> {
+/// The line down shows before it asks.
+pub fn gone_line(g: &Gone) -> String {
+    let groups: Vec<&str> = g.groups.iter().map(|x| x.name.as_str()).collect();
+    let groups = if groups.is_empty() {
+        "-".to_string()
+    } else {
+        groups.join(", ")
+    };
+    if g.app {
+        crate::tr!(
+            "Codemagic のアプリ {} と、その変数グループ: {}",
+            "Codemagic app {} and its variable groups: {}",
+            g.id,
+            groups
+        )
+    } else {
+        crate::tr!(
+            "Codemagic のアプリ {} の変数グループ: {}(アプリは残します)",
+            "Codemagic app {}'s variable groups: {} (the app stays)",
+            g.id,
+            groups
+        )
+    }
+}
+
+/// Deletes the groups first (an app deleted before its groups leaves them
+/// undeletable, measured 2026-10-30), then, with --purge, the app and the
+/// CODEMAGIC_APP_ID line of `.env.<env>`.
+pub fn delete(cm: &Cm, act: &Act, c: &Compose, g: &Gone) -> Result<()> {
     for gr in &g.groups {
         act.run(
             crate::tr!(
@@ -881,6 +921,36 @@ pub fn delete(cm: &Cm, act: &Act, g: &Gone) -> Result<()> {
             || cm.delete_group(&gr.id),
         )?;
     }
+    if !g.app {
+        return Ok(());
+    }
+    act.run(
+        crate::tr!(
+            "Codemagic: アプリ {} を消す",
+            "Codemagic: deleting app {}",
+            g.id
+        ),
+        || cm.delete_app(&g.id),
+    )?;
+    let file = c.env_file.display();
+    if c.codemagic_app_id_from_env {
+        say(crate::tr!(
+            "CODEMAGIC_APP_ID は環境変数から読んだので、{file} は書き換えていません。環境変数の CODEMAGIC_APP_ID を外してください",
+            "CODEMAGIC_APP_ID came from the environment, so {file} was not rewritten; unset CODEMAGIC_APP_ID there"
+        ));
+        return Ok(());
+    }
+    crate::dotenv::remove_lines(&c.env_file, "CODEMAGIC_APP_ID").with_context(|| {
+        crate::tr!(
+            "アプリ {} は消しましたが、{file} を書き換えられません。CODEMAGIC_APP_ID の行をご自身で消してください",
+            "deleted app {} but cannot rewrite {file}; remove the CODEMAGIC_APP_ID line yourself",
+            g.id
+        )
+    })?;
+    say(crate::tr!(
+        "{file} から CODEMAGIC_APP_ID の行を消しました。パスワード管理などに .env の控えがあれば、そちらも直してください",
+        "removed the CODEMAGIC_APP_ID line from {file}; if you keep a copy of the .env elsewhere (a password manager…), update it too"
+    ));
     Ok(())
 }
 

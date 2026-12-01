@@ -67,7 +67,7 @@ enum Cmd {
     },
     /// Stop (local) or remove (remote) the Workers; data stays unless --purge
     Down {
-        /// Also delete the data (D1, R2, KV, Queues)
+        /// Also delete the data (D1, R2, KV, Queues) and the Codemagic app
         #[arg(long)]
         purge: bool,
         /// Services to take down (default: all)
@@ -213,7 +213,7 @@ const JA_ARGS: &[(&str, &str, &str)] = &[
         "services",
         "動かすサービス(依存先も含む。既定はすべて)",
     ),
-    ("down", "purge", "データ(D1・R2・KV・Queue)も消す"),
+    ("down", "purge", "データ(D1・R2・KV・Queue)と Codemagic のアプリも消す"),
     ("down", "services", "下ろすサービス(既定はすべて)"),
     ("logs", "follow", "新しい行を待って出し続ける"),
     ("logs", "services", "出すサービス(既定はすべて)"),
@@ -396,7 +396,7 @@ fn codemagic_only(ctx: &Ctx, cmd: Cmd) -> Result<()> {
         (Cmd::Up { update_secret, services, .. }, false) => {
             remote::up_codemagic(ctx, &services, update_secret)
         }
-        (Cmd::Down { services, .. }, false) => remote::down_codemagic(ctx, &services),
+        (Cmd::Down { purge, services }, false) => remote::down_codemagic(ctx, purge, &services),
         (Cmd::Ps, false) => remote::ps_codemagic(ctx),
         (Cmd::Up { services, .. }, true) => {
             for s in ctx.compose.closure(&services)? {

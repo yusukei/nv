@@ -2264,9 +2264,9 @@ pub fn down(ctx: &Ctx, purge: bool, only: &[String]) -> Result<()> {
     if !only.is_empty() {
         ctx.compose.closure(only)?;
     }
-    // The codemagic service's variable groups go with every down, --purge
-    // or not; the app stays (REQ-021). The token is checked before anything
-    // is touched.
+    // The codemagic service's variable groups go with every down; with
+    // --purge its app goes too (REQ-011, REQ-021). The token is checked
+    // before anything is touched.
     let codemagic = ctx
         .compose
         .services
@@ -2286,7 +2286,7 @@ pub fn down(ctx: &Ctx, purge: bool, only: &[String]) -> Result<()> {
     let cm = match cm_token {
         Some(t) => {
             let cm = crate::codemagic::Cm::new(t, Vec::new())?;
-            crate::codemagic::read_gone(&cm, &ctx.compose)?.map(|g| (cm, g))
+            crate::codemagic::read_gone(&cm, &ctx.compose, purge)?.map(|g| (cm, g))
         }
         None => None,
     };
@@ -2400,16 +2400,7 @@ pub fn down(ctx: &Ctx, purge: bool, only: &[String]) -> Result<()> {
         );
     }
     if let Some((_, g)) = &cm {
-        let groups: Vec<&str> = g.groups.iter().map(|x| x.name.as_str()).collect();
-        eprintln!(
-            "  {}",
-            crate::tr!(
-                "Codemagic のアプリ {} の変数グループ: {}(アプリは残します)",
-                "Codemagic app {}'s variable groups: {} (the app stays)",
-                g.id,
-                groups.join(", ")
-            )
-        );
+        eprintln!("  {}", crate::codemagic::gone_line(g));
     }
     if ctx.dry_run {
         say(crate::tr!(
@@ -2468,7 +2459,7 @@ pub fn down(ctx: &Ctx, purge: bool, only: &[String]) -> Result<()> {
     }
     write_records(ctx, &records)?;
     if let Some((c, g)) = &cm {
-        crate::codemagic::delete(c, &act, g)?;
+        crate::codemagic::delete(c, &act, &ctx.compose, g)?;
     }
     say(crate::tr!("下ろしました", "taken down"));
     Ok(())
@@ -2778,12 +2769,12 @@ pub fn up_codemagic(ctx: &Ctx, only: &[String], update_secret: bool) -> Result<(
 }
 
 /// `down` for a compose file with only a codemagic service (REQ-021): its
-/// variable groups go, the app stays.
-pub fn down_codemagic(ctx: &Ctx, only: &[String]) -> Result<()> {
+/// variable groups go; with --purge the app goes too.
+pub fn down_codemagic(ctx: &Ctx, purge: bool, only: &[String]) -> Result<()> {
     let gone = match codemagic_of(ctx, only)? {
         Some(_) => {
             let cm = crate::codemagic::Cm::new(crate::codemagic::token(&ctx.compose)?, Vec::new())?;
-            crate::codemagic::read_gone(&cm, &ctx.compose)?.map(|g| (cm, g))
+            crate::codemagic::read_gone(&cm, &ctx.compose, purge)?.map(|g| (cm, g))
         }
         None => None,
     };
@@ -2795,16 +2786,7 @@ pub fn down_codemagic(ctx: &Ctx, only: &[String]) -> Result<()> {
         ));
         return Ok(());
     };
-    let groups: Vec<&str> = g.groups.iter().map(|x| x.name.as_str()).collect();
-    eprintln!(
-        "  {}",
-        crate::tr!(
-            "Codemagic のアプリ {} の変数グループ: {}(アプリは残します)",
-            "Codemagic app {}'s variable groups: {} (the app stays)",
-            g.id,
-            groups.join(", ")
-        )
-    );
+    eprintln!("  {}", crate::codemagic::gone_line(&g));
     if ctx.dry_run {
         say(crate::tr!(
             "上を消します。dry-run なので何も変えていません",
@@ -2813,7 +2795,7 @@ pub fn down_codemagic(ctx: &Ctx, only: &[String]) -> Result<()> {
         return Ok(());
     }
     crate::confirm::retype_env(&ctx.env, &crate::tr!("上を消す", "delete the above"))?;
-    crate::codemagic::delete(&cm, &Act::new(false), &g)?;
+    crate::codemagic::delete(&cm, &Act::new(false), &ctx.compose, &g)?;
     say(crate::tr!("下ろしました", "taken down"));
     Ok(())
 }
