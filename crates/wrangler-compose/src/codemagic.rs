@@ -1,7 +1,6 @@
 //! Codemagic's API for the codemagic service (REQ-021, DES-022): one app
 //! per remote environment, named by CODEMAGIC_APP_ID (up registers it from
-//! the repository URL alone when there is none yet; GitHub is never
-//! contacted, REQ-024), and its variable groups made
+//! the repository URL when there is none yet), and its variable groups made
 //! what the compose file says. The token goes only in the `x-auth-token` header; neither it nor
 //! a Secure value is ever shown (REQ-015).
 
@@ -271,9 +270,8 @@ impl Cm {
         Ok(v["applications"].as_array().cloned().unwrap_or_default())
     }
 
-    /// Registers the repository as a new app from its URL alone (the URL
-    /// comes from the compose file or git's config; GitHub is never asked,
-    /// REQ-024); its id.
+    /// Registers the repository as a new app from its URL (the compose
+    /// file's, else git's origin); its id.
     pub fn register(&self, repository: &str) -> Result<String> {
         let body = json!({ "repositoryUrl": repository });
         let v = self.call("POST", &format!("{}/apps", self.api), Some(&body))?;
@@ -1151,49 +1149,18 @@ mod tests {
 
     #[test]
     fn the_same_repository_compares_equal_in_every_form() {
-        let k = repo_key("https://github.com/acme/shop");
+        let k = repo_key("https://git.example.com/acme/shop");
         for u in [
-            "https://github.com/acme/shop.git",
-            "https://github.com/acme/shop/",
-            "git@github.com:acme/shop.git",
-            "ssh://git@github.com/acme/shop",
-            "https://user@GitHub.com/acme/shop",
+            "https://git.example.com/acme/shop.git",
+            "https://git.example.com/acme/shop/",
+            "git@git.example.com:acme/shop.git",
+            "ssh://git@git.example.com/acme/shop",
+            "https://user@Git.Example.com/acme/shop",
         ] {
             assert_eq!(repo_key(u), k, "{u}");
         }
-        assert_ne!(repo_key("https://github.com/acme/shop-2"), k);
-        assert_ne!(repo_key("https://gitlab.com/acme/shop"), k);
-        assert_ne!(repo_key("https://github.com.evil.example/acme/shop"), k);
-    }
-
-    /// REQ-024: no command but `self update` contacts GitHub. Nothing in the
-    /// tool's code may name GitHub's API or fetch a credential for it.
-    #[test]
-    fn the_code_never_contacts_github() {
-        let mut dirs = vec![std::path::PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/src"))];
-        let mut files = Vec::new();
-        while let Some(d) = dirs.pop() {
-            for e in std::fs::read_dir(d).unwrap() {
-                let p = e.unwrap().path();
-                if p.is_dir() {
-                    dirs.push(p);
-                } else if p.extension().is_some_and(|x| x == "rs") {
-                    files.push(p);
-                }
-            }
-        }
-        assert!(files.len() > 10);
-        for p in files {
-            let text = std::fs::read_to_string(&p).unwrap();
-            // Split so this test does not find itself.
-            for bad in [
-                concat!("api.", "github"),
-                concat!("GITHUB_", "TOKEN"),
-                concat!("GITHUB_", "API"),
-                concat!("credential", "\", \"", "fill"),
-            ] {
-                assert!(!text.contains(bad), "{} contains {bad}", p.display());
-            }
-        }
+        assert_ne!(repo_key("https://git.example.com/acme/shop-2"), k);
+        assert_ne!(repo_key("https://other.example/acme/shop"), k);
+        assert_ne!(repo_key("https://git.example.com.evil.example/acme/shop"), k);
     }
 }

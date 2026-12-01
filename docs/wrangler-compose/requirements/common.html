@@ -62,8 +62,8 @@
 </article>
 <article class="item" id="req-024"><h3><span class="id">REQ-024</span>GitHub に問い合わせない</h3>
 <ul>
-  <li>wrangler-compose は、<code>self update</code>(REQ-023。Release を取りに行く)のほかは、どのコマンド・どの環境でも GitHub に問い合わせない。<code>up</code>・<code>--dry-run</code>・<code>ps</code>・<code>down</code> も、Codemagic のアプリの登録も同じ(利用者の決定 2026-12-01)</li>
-  <li>GitHub の資格(<code>GITHUB_TOKEN</code>・git に入っている資格)を読まない・求めない。リポジトリについて要るのは URL だけで、compose ファイルか、git の設定(origin)から手元で読む</li>
+  <li>wrangler-compose は、<code>self update</code>(REQ-023。Release を取りに行く)のほかは、どのコマンド・どの環境でも GitHub に問い合わせない(利用者の決定 2026-12-01)</li>
+  <li>GitHub の資格(<code>GITHUB_TOKEN</code>・git に入っている資格)を読まない・求めない</li>
   <li>この決まりを外す機能は足さない。GitHub の情報が要る機能を考えたときは、作る前に利用者に尋ねる</li>
 </ul>
 </article>

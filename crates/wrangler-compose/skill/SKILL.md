@@ -46,9 +46,7 @@ on PATH and puts the dependencies in from `package-lock.json` itself.
 - A `type: codemagic` service registers the environment's Codemagic app on the first remote `up` (with the
   retype) and writes `CODEMAGIC_APP_ID` into `.env.<env>`, then puts the compose file's `groups` into its
   variable groups; `down` deletes those groups only (the app and the id stay). The repository is
-  `repository`, else git's origin (read from git's config). The app is registered from that URL alone:
-  wrangler-compose never contacts GitHub (only `self update` does) and reads no GitHub credential; no SSH key
-  is used. If Codemagic already has an app for the repository, `up` stops and names its id; ask the
+  `repository`, else git's origin (read from git's config). If Codemagic already has an app for the repository, `up` stops and names its id; ask the
   user before writing it to `CODEMAGIC_APP_ID`. It also needs `CODEMAGIC_API_TOKEN` from the user; never
   print it. Nothing happens locally, and its variables need no value in `.env.local`.
   A compose file with only a codemagic service needs no Node, Wrangler, `package.json` or Cloudflare

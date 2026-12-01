@@ -227,8 +227,8 @@
 </article>
 <article class="item" id="ac-024"><h3><span class="id">AC-024</span>GitHub に問い合わせない <span class="refs"><a href="common.html#req-024">REQ-024</a></span></h3>
 <ul>
-  <li><code>self update</code> 以外のコマンドを打っても、GitHub へ通信しない。<code>CODEMAGIC_APP_ID</code> の無い環境で Codemagic のアプリを登録する <code>up</code>・<code>--dry-run up</code> でも同じで、GitHub の資格(<code>GITHUB_TOKEN</code>・git の資格)を読まず、尋ねもしない</li>
-  <li>wrangler-compose のコードに、GitHub の API の送り先と、GitHub の資格を読む処理が無い(単体試験で確かめる)</li>
+  <li><code>self update</code> 以外のコマンドを打っても、GitHub へ通信しない。GitHub の資格(<code>GITHUB_TOKEN</code>・git の資格)を読まず、尋ねもしない</li>
+  <li>wrangler-compose のコードに、GitHub の API の送り先と、GitHub の資格を読む処理が無い(試験 <code>tests/no_github.rs</code> で確かめる)</li>
 </ul>
 </article>
 </section>

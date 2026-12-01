@@ -4,9 +4,8 @@ Codemagic's addresses are served here: the apps API at / and v3 at /api/v3
 (CODEMAGIC_API_BASE_URL points the tool at both). It imitates what was
 measured on the real Codemagic (2026-10-30): a Secure value comes back as
 null, and an app deleted before its groups leaves them readable but
-impossible to delete (500). An app is registered from its URL alone
-(repositoryUrl). There is no GitHub here: the tool must never contact it
-(REQ-024). The token
+impossible to delete (500). An app is registered from its URL
+(repositoryUrl). The token
 cm-readonly may only read. Lists come in pages of 2, so paging is
 exercised. It is not a model of Codemagic. Logs every request to stderr;
 GET /__state gives the whole state (Secure values too) for the test to

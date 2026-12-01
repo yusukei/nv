@@ -7,9 +7,8 @@
 # app is never touched, down deletes the groups only (the app and the id
 # line stay, Q-13), --dry-run and ps only read and never show a value, --env local
 # does not touch Codemagic, and the ways it stops. The app is registered from
-# the repository URL alone (the compose file's, else git's origin); GitHub is
-# never contacted (REQ-024); an app Codemagic already has for the repository
-# is not taken. It checks the tool's own
+# the repository URL (the compose file's, else git's origin); an app Codemagic
+# already has for the repository is not taken. It checks the tool's own
 # steps; real Codemagic behavior is checked on a test account (AC-021).
 # Needs: nv and wrangler-compose in $BIN, curl, python3, util-linux script.
 set -euo pipefail
@@ -23,7 +22,7 @@ git init -q .
 cat >> wrangler-compose.yaml <<'YAML'
   mobile:
     type: codemagic
-    repository: https://github.com/example/${SHOP_REPO:-shop}
+    repository: https://git.example.com/example/${SHOP_REPO:-shop}
     groups:
       store:
         environment:
@@ -117,7 +116,7 @@ grep -q 'mobile: the Codemagic service does nothing locally' <<<"$out" || fail "
 # A dry run shows the registration, groups and variables; only reads.
 n=$(lines)
 out=$(wc --env ac-1 --dry-run up)
-grep -q 'mobile: environment ac-1 has no Codemagic app yet; https://github.com/example/shop will be registered' <<<"$out" || fail "registration not announced: $out"
+grep -q 'mobile: environment ac-1 has no Codemagic app yet; https://git.example.com/example/shop will be registered' <<<"$out" || fail "registration not announced: $out"
 grep -q '+ create     Codemagic app (mobile)' <<<"$out" || fail "plan (app): $out"
 grep -q '+ create     Codemagic variable group store' <<<"$out" || fail "plan (group): $out"
 grep -q 'STORE_DOMAIN: + "shop-ac-1.example"' <<<"$out" || fail "plan (plain value): $out"
@@ -145,7 +144,7 @@ want='{"firebase": {"FB_KEY": ["fb-secret-1", true], "PROJECT": ["shop-dev", fal
 state | python3 -c '
 import json, sys
 a = json.load(sys.stdin)["apps"][sys.argv[1]]
-assert a["repo"] == "https://github.com/example/shop", a' "$ID1" || fail "not registered from the URL"
+assert a["repo"] == "https://git.example.com/example/shop", a' "$ID1" || fail "not registered from the URL"
 
 # Codemagic already has an app for the repository: nothing is registered, and
 # the app is named, not taken (Codemagic would hand it back).
@@ -154,7 +153,7 @@ out=$(SHOP_REPO=shop wc --env ac-2 --dry-run up) && fail "ran for a repository w
 # The same repository written another way is the same repository.
 out2=$(SHOP_REPO=shop.git wc --env ac-2 --dry-run up) && fail "ran for a repository with an app (.git)"
 grep -q "Codemagic already has an app $ID1" <<<"$out2" || fail "existing app (.git): $out2"
-grep -q "Codemagic already has an app $ID1 for https://github.com/example/shop (shop)" <<<"$out" || fail "existing app message: $out"
+grep -q "Codemagic already has an app $ID1 for https://git.example.com/example/shop (shop)" <<<"$out" || fail "existing app message: $out"
 grep -q "write CODEMAGIC_APP_ID=$ID1 in" <<<"$out" || fail "how to use it not said: $out"
 [[ $(changes_since "$n") == 0 ]] || fail "Codemagic changed for a repository with an app"
 
@@ -242,7 +241,7 @@ ID2=$(app_id ac-2)
 # ps shows the app and its variables, by GET only, never a value.
 n=$(lines)
 out=$(wc --env ac-1 ps)
-grep -q "^mobile .*codemagic present .*$ID1  shop  https://github.com/example/shop" <<<"$out" || fail "ps app: $out"
+grep -q "^mobile .*codemagic present .*$ID1  shop  https://git.example.com/example/shop" <<<"$out" || fail "ps app: $out"
 grep -q '^mobile.store .*STORE_APP_KEY  Secure' <<<"$out" || fail "ps Secure: $out"
 grep -q '^mobile.store .*STORE_DOMAIN  has a value' <<<"$out" || fail "ps plain: $out"
 grep -q 'new-ac-1.example' <<<"$out" && fail "ps showed a value"
@@ -304,12 +303,12 @@ only() { bare "$BIN/wrangler-compose" "$@" 2>&1; }
 # Without a repository nor a git origin, it stops and says what to write.
 out=$(only --env prod --dry-run up) && fail "codemagic-only ran without a repository"
 grep -q 'write repository: <URL> in the codemagic service' <<<"$out" || fail "no-repository message: $out"
-git -C "$ONLY" init -q . && git -C "$ONLY" remote add origin https://github.com/example/app-only.git
+git -C "$ONLY" init -q . && git -C "$ONLY" remote add origin https://git.example.com/example/app-only.git
 printf '.env.*\n.wrangler/\n' > "$ONLY/.gitignore"
 cf_before=$(command wc -l < api.log | tr -d ' ')
 n=$(lines)
 out=$(only --env prod --dry-run up) || fail "codemagic-only dry run: $out"
-grep -q 'mobile: environment prod has no Codemagic app yet; https://github.com/example/app-only.git will be registered' <<<"$out" || fail "codemagic-only registration not announced: $out"
+grep -q 'mobile: environment prod has no Codemagic app yet; https://git.example.com/example/app-only.git will be registered' <<<"$out" || fail "codemagic-only registration not announced: $out"
 grep -q '+ create     Codemagic app (mobile)' <<<"$out" || fail "codemagic-only plan (app): $out"
 grep -q '+ create     Codemagic variable group store' <<<"$out" || fail "codemagic-only plan: $out"
 grep -q -e 'Wrangler' -e 'package.json' -e '^nv:' <<<"$out" && fail "codemagic-only reached Node or Wrangler: $out"
@@ -324,7 +323,7 @@ ID3=$(sed -n 's/^CODEMAGIC_APP_ID=//p' "$ONLY/.env.prod")
 state | python3 -c '
 import json, sys
 a = json.load(sys.stdin)["apps"][sys.argv[1]]
-assert a["repo"] == "https://github.com/example/app-only.git", a' "$ID3" || fail "codemagic-only app not registered from git's origin"
+assert a["repo"] == "https://git.example.com/example/app-only.git", a' "$ID3" || fail "codemagic-only app not registered from git's origin"
 want='{"store": {"STORE_APP_KEY": ["only-secret", true], "STORE_DOMAIN": ["only.example", false]}}'
 [[ "$(app_state "$ID3")" == "$want" ]] || fail "codemagic-only groups: $(app_state "$ID3")"
 n=$(lines)
@@ -348,6 +347,4 @@ out=$(bare wc_yes prod down) || fail "codemagic-only down: $out"
 [[ -e "$ONLY/node_modules" || -e "$ONLY/package.json" ]] && fail "codemagic-only made Node files"
 rm -rf "$ONLY"
 
-# GitHub is never contacted (REQ-024): the fake has no GitHub, and nothing asked for one.
-[[ $(grep -a -c -i github cm.log || true) == 0 ]] || fail "something asked for GitHub: $(grep -a -i github cm.log)"
 echo "codemagic smoke test passed"

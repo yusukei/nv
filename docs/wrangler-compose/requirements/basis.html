@@ -62,7 +62,8 @@
   <li>Queue の受け手の細かい設定は今は持たず、Cloudflare の既定に任せる</li>
   <li>Node・npm の扱いは、nv があれば nv に任せ、無ければ手元の node・npm を使う。nv は無くてもよい(利用者の決定 2026-11-28。I-7 の Q-14。2026-10 の「nv が受け持つ」を改める)</li>
   <li>nv と同じ版の番号で同じ Release に載せる。wrangler-compose だけでも入れ・更新し・エージェント用のスキルを入れられるよう、<code>self update</code> と <code>install skill</code>・<code>uninstall skill</code> を持つ(docker compose に無いコマンドだが、利用者の決定で足す)。nv の <code>self update</code> と <code>install skill</code> が wrangler-compose の分も扱うのは続ける(利用者の決定 2026-11-28。I-7 の Q-15)</li>
-  <li><code>self update</code> のほかは GitHub に一切問い合わせない。Codemagic のアプリの登録も、リポジトリの URL を git の設定から取るだけにする(利用者の決定 2026-12-01「gitのconfigからリモートのURLを取得するだけで良いです」。REQ-024)</li>
+  <li><code>self update</code> のほかは GitHub に一切問い合わせない(利用者の決定 2026-12-01。REQ-024)</li>
+  <li>Codemagic にアプリが無ければ <code>up</code> が作る。登録するリポジトリの URL は、compose ファイルの <code>repository</code> か、git の設定の origin から取る(利用者の決定 2026-12-01「gitのconfigからリモートのURLを取得するだけで良いです」。REQ-021)</li>
 </ul>
 </div>
 </section>
