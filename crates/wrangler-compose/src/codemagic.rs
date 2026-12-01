@@ -201,12 +201,14 @@ pub fn github_repository(c: &Compose, repository: &str) -> Result<Option<Value>>
     })))
 }
 
-/// The repository to register: the URL of origin in git's config of the
-/// compose file's folder (`remote.origin.url`), as it is written there. The
-/// compose file's `repository`, if any, is not used.
-pub fn repository(c: &Compose, _want: &Codemagic) -> Result<String> {
+/// The repository to register: the compose file's `repository`, else the
+/// git origin of the compose file's folder (I-8).
+pub fn repository(c: &Compose, want: &Codemagic) -> Result<String> {
+    if !want.repository.is_empty() {
+        return Ok(want.repository.clone());
+    }
     let out = std::process::Command::new("git")
-        .args(["config", "--get", "remote.origin.url"])
+        .args(["remote", "get-url", "origin"])
         .current_dir(&c.root)
         .env("GIT_TERMINAL_PROMPT", "0")
         .stderr(std::process::Stdio::null())
@@ -216,8 +218,8 @@ pub fn repository(c: &Compose, _want: &Codemagic) -> Result<String> {
             Ok(String::from_utf8_lossy(&o.stdout).trim().to_string())
         }
         _ => bail!(crate::tr!(
-            "Codemagic に登録するリポジトリが分かりません。{} の git の設定に origin(remote.origin.url)がありません(何もしていません)",
-            "cannot tell which repository to register on Codemagic: git's config in {} has no origin (remote.origin.url) (nothing was done)",
+            "Codemagic に登録するリポジトリが分かりません。compose ファイルの codemagic のサービスに repository: <URL> を書くか、{} で git の origin を設定してください(何もしていません)",
+            "cannot tell which repository to register on Codemagic; write repository: <URL> in the codemagic service of the compose file, or set git's origin in {} (nothing was done)",
             c.root.display()
         )),
     }
