@@ -53,6 +53,7 @@
   <li>シークレットは Worker ごとのシークレットとして入れる</li>
   <li>シークレットは、無いときだけ作る。既にあるものは <code>up --update-secret</code> のときだけ上書きする。値を読み返せず、変わったかが分からないため。Worker のシークレットと Codemagic の Secure の値で同じにする。手元(<code>--env local</code>)には上書きされて困る値が残らないので、毎回 <code>.env.local</code> の値を使う(2026-10-30)</li>
   <li>Codemagic: 1 つの環境に 1 つの Codemagic のアプリ。登録したアプリの ID は道具が <code>.env.&lt;環境&gt;</code> の <code>CODEMAGIC_APP_ID</code> に書き足し、次からはそのアプリだけを扱う(I-5 で取り違えて外した登録を、I-8 で戻した)。変数グループの名前に環境の名前を入れない(環境の違いは <code>.env.&lt;環境&gt;</code> の値で表す)(2026-10-30)</li>
+  <li>Codemagic に登録するリポジトリの URL は、git の設定の origin から取るだけにする。compose ファイルの <code>repository</code> は使わない(利用者の決定 2026-12-01「gitのconfigからリモートのURLを取得するだけで良いです」)</li>
   <li>Codemagic: 変数グループは compose ファイルの設定に従う。Codemagic に出すのは compose ファイルに書いた値だけで、書いていないグループ・変数は消す。API トークンは、ほかの値と同じく環境変数か <code>.env.&lt;環境&gt;</code> の <code>CODEMAGIC_API_TOKEN</code> から読む。変数グループは <code>up</code> で再構築できるので、<code>down</code> で消す(アプリは残す。Q-13)。<code>down --purge</code> はアプリも消す(<code>--purge</code> の共通の決まり。利用者の決定 2026-12-01)。ビルドの開始は扱わない(2026-10-30)</li>
   <li>r2 のサービスにも <code>ports</code> を書ける。そのポートが手元の R2 の口(S3 互換の API とバケットの CORS・公開の URL)になる</li>
   <li>実際の名前は、道具がプロジェクトと環境の名前を前に付けて決める(<code>&lt;プロジェクト&gt;--&lt;環境&gt;--&lt;名前&gt;</code>)。名前は <code>name</code> に書き、省けばサービスの名前(利用者の決定 2026-10-13)</li>

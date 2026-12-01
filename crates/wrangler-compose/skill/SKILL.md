@@ -47,7 +47,7 @@ on PATH and puts the dependencies in from `package-lock.json` itself.
   retype) and writes `CODEMAGIC_APP_ID` into `.env.<env>`, then puts the compose file's `groups` into its
   variable groups; `down` deletes those groups only (the app and the id stay);
   `down --purge` deletes the app too and removes the `CODEMAGIC_APP_ID` line. The repository is
-  `repository`, else git's origin. A github.com repository is read from GitHub first (a private one with
+  the URL of origin in git's config of the compose file's folder (`repository` is not used). A github.com repository is read from GitHub first (a private one with
   `GITHUB_TOKEN` or git's credential; never print it); no SSH key is used. If Codemagic's GitHub App does not
   reach the repository, `up` deletes the app it just registered and stops: the user installs the App, then
   `up` again. Codemagic holds one app per repository: if one exists, `up` stops and names its id; ask the

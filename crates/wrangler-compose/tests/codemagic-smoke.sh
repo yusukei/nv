@@ -19,10 +19,11 @@ WORK=$(mktemp -d)
 cp -R "$HERE/fixture/." "$WORK/"
 cd "$WORK"
 git init -q .
+git remote add origin https://github.com/example/shop
 cat >> wrangler-compose.yaml <<'YAML'
   mobile:
     type: codemagic
-    repository: https://github.com/example/${SHOP_REPO:-shop}
+    repository: https://github.com/example/not-this-one
     groups:
       store:
         environment:
@@ -59,13 +60,20 @@ export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 unset GITHUB_TOKEN
 export NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost NV_LANG=en
 
-wc() { "$BIN/wrangler-compose" "$@" 2>&1; }
+# The repository comes from git's config only (the compose file's repository is
+# not used): each environment's run points origin at its own repository.
+set_origin() {
+  local repo=${SHOP_REPO:-}
+  [[ -n "$repo" ]] || { [[ $1 == ac-2 ]] && repo=shop-2 || repo=shop; }
+  git -C "$WORK" remote set-url origin "https://github.com/${OWNER:-example}/$repo"
+}
+wc() { [[ ${1:-} == --env ]] && set_origin "$2"; "$BIN/wrangler-compose" "$@" 2>&1; }
 # Answer the retype through a terminal, as a person would: wc_yes <env> args…
 if [[ $(uname) == Darwin ]]; then
   # macOS's script sends the end of input at once; keep it open a while.
-  wc_yes() { local e=$1; shift; { printf '%s\n' "$e"; sleep 8; } | script -q /dev/null "$BIN/wrangler-compose" --env "$e" "$@" 2>&1; }
+  wc_yes() { local e=$1; shift; [[ -d "$WORK/.git" && $PWD == "$WORK" ]] && set_origin "$e"; { printf '%s\n' "$e"; sleep 8; } | script -q /dev/null "$BIN/wrangler-compose" --env "$e" "$@" 2>&1; }
 else
-  wc_yes() { local e=$1; shift; printf '%s\n' "$e" | script -qec "$BIN/wrangler-compose --env $e $*" /dev/null 2>&1; }
+  wc_yes() { local e=$1; shift; [[ -d "$WORK/.git" && $PWD == "$WORK" ]] && set_origin "$e"; printf '%s\n' "$e" | script -qec "$BIN/wrangler-compose --env $e $*" /dev/null 2>&1; }
 fi
 fail() { echo "FAIL: $*"; tail -20 cm.log; exit 1; }
 cm() { grep -a -c "$1" cm.log || true; }
@@ -193,7 +201,7 @@ grep -q CODEMAGIC_APP_ID .env.ac-2 && fail "an id was written after a failed reg
 # A repository the GitHub App does not reach: Codemagic still registers it
 # (provider generic), so up deletes that app again, writes no id and says how
 # to link it. An app like that already in CODEMAGIC_APP_ID stops up too.
-sed -i.bak 's#github.com/example/#github.com/elsewhere/#' wrangler-compose.yaml && rm wrangler-compose.yaml.bak
+export OWNER=elsewhere
 n=$(lines)
 out=$(wc_yes ac-2 up) && fail "up went on with an unlinked repository"
 grep -q 'without linking it to GitHub' <<<"$out" || fail "unlinked message: $out"
@@ -205,7 +213,7 @@ G=$(curl -fsS -X POST -H 'x-auth-token: cm-token' -H 'content-type: application/
 out=$(CODEMAGIC_APP_ID=$G wc --env ac-2 --dry-run up) && fail "ran with an unlinked app"
 grep -q "Codemagic app $G is not linked to GitHub" <<<"$out" || fail "unlinked app message: $out"
 curl -fsS -o /dev/null -X DELETE -H 'x-auth-token: cm-token' "$API/apps/$G"
-cp compose.orig wrangler-compose.yaml
+unset OWNER
 
 # Nothing changed: no app is added and nothing is changed.
 n=$(lines)
@@ -331,9 +339,9 @@ YAML
 printf 'WEB_DOMAIN=only.example\nSTORE_APP_KEY=only-secret\nCODEMAGIC_API_TOKEN=cm-token\n' > "$ONLY/.env.prod"
 bare() { (cd "$ONLY" && unset CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID CLOUDFLARE_API_BASE_URL WRANGLER_COMPOSE_NV && PATH=/usr/bin:/bin "$@"); }
 only() { bare "$BIN/wrangler-compose" "$@" 2>&1; }
-# Without a repository nor a git origin, it stops and says what to write.
+# Without origin in git's config, it stops and says so.
 out=$(only --env prod --dry-run up) && fail "codemagic-only ran without a repository"
-grep -q 'write repository: <URL> in the codemagic service' <<<"$out" || fail "no-repository message: $out"
+grep -q "has no origin (remote.origin.url)" <<<"$out" || fail "no-repository message: $out"
 git -C "$ONLY" init -q . && git -C "$ONLY" remote add origin https://github.com/example/app-only.git
 printf '.env.*\n.wrangler/\n' > "$ONLY/.gitignore"
 cf_before=$(command wc -l < api.log | tr -d ' ')
