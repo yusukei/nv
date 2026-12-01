@@ -12,7 +12,7 @@ use std::collections::BTreeMap;
 
 const API: &str = "https://api.codemagic.io";
 const API_V3: &str = "https://codemagic.io/api/v3";
-const GITHUB_API: &str = "https://api.github.com";
+const SOCKET: &str = "https://ws2.codemagic.io";
 
 fn say(msg: String) {
     eprintln!("wrangler-compose: {msg}");
@@ -52,14 +52,14 @@ pub fn token(c: &Compose) -> Result<String> {
     }
 }
 
-/// The two API addresses./// The two API addresses. CODEMAGIC_API_BASE_URL (for tests) points both
-/// at one place; anything but this machine must be HTTPS, so the token
-/// never travels in the clear.
-fn bases() -> Result<(String, String)> {
+/// The two API addresses and the socket Codemagic's screen listens on.
+/// CODEMAGIC_API_BASE_URL (for tests) points all at one place; anything but
+/// this machine must be HTTPS, so the token never travels in the clear.
+fn bases() -> Result<(String, String, String)> {
     let Some(base) = base_from_env("CODEMAGIC_API_BASE_URL")? else {
-        return Ok((API.to_string(), API_V3.to_string()));
+        return Ok((API.to_string(), API_V3.to_string(), SOCKET.to_string()));
     };
-    Ok((base.clone(), format!("{base}/api/v3")))
+    Ok((base.clone(), format!("{base}/api/v3"), base))
 }
 
 /// An address given in `var` (for tests), without the trailing slash; it
@@ -104,101 +104,30 @@ pub fn github_path(repository: &str) -> Option<(String, String)> {
     Some((owner.to_string(), name.to_string()))
 }
 
-/// The GitHub credential git already has for github.com (its credential
-/// helper), never asking for one.
-fn git_credential() -> Option<String> {
-    use std::io::Write;
-    use std::process::{Command, Stdio};
-    let mut child = Command::new("git")
-        .args(["credential", "fill"])
-        .env("GIT_TERMINAL_PROMPT", "0")
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()
-        .ok()?;
-    child
-        .stdin
-        .take()?
-        .write_all(b"protocol=https\nhost=github.com\n\n")
-        .ok()?;
-    let out = child.wait_with_output().ok()?;
-    if !out.status.success() {
-        return None;
-    }
-    String::from_utf8_lossy(&out.stdout)
-        .lines()
-        .find_map(|l| l.strip_prefix("password="))
-        .filter(|p| !p.is_empty())
-        .map(str::to_string)
-}
-
-/// The repository as Codemagic's "add from GitHub" sends it, read from
-/// GitHub's API (DES-022): None when the repository is not on github.com.
-/// The credential (GITHUB_TOKEN, else git's) goes only in the
-/// Authorization header and is never shown.
-pub fn github_repository(c: &Compose, repository: &str) -> Result<Option<Value>> {
+/// The repository as Codemagic's "add from GitHub" sends it: the item of
+/// the repository list Codemagic itself reads through its GitHub App, so
+/// GitHub is never asked by the tool (DES-022). None when the repository is
+/// not on github.com.
+pub fn codemagic_repository(cm: &Cm, repository: &str) -> Result<Option<Value>> {
     let Some((owner, name)) = github_path(repository) else {
         return Ok(None);
     };
-    let base = base_from_env("GITHUB_API_BASE_URL")?.unwrap_or_else(|| GITHUB_API.to_string());
-    let (token, from) = match &c.github_token {
-        Some(t) => (Some(t.clone()), "GITHUB_TOKEN"),
-        None => (git_credential(), "git credential"),
-    };
-    let agent: ureq::Agent = ureq::Agent::config_builder()
-        .http_status_as_error(false)
-        .user_agent(concat!("wrangler-compose/", env!("CARGO_PKG_VERSION")))
-        .build()
-        .into();
-    let mut req = agent
-        .get(format!("{base}/repos/{owner}/{name}"))
-        .header("accept", "application/vnd.github+json")
-        .header("x-github-api-version", "2022-11-28");
-    if let Some(t) = &token {
-        req = req.header("authorization", &format!("Bearer {t}"));
-    }
-    let mut res = req
-        .call()
-        .context(crate::tr!("GitHub につながりません", "cannot reach GitHub"))?;
-    let status = res.status().as_u16();
-    let text = res.body_mut().read_to_string().unwrap_or_default();
-    let v: Value = serde_json::from_str(&text).unwrap_or(Value::Null);
-    let file = c.env_file.display();
-    match status {
-        200 => {}
-        404 => bail!(crate::tr!(
-            "GitHub で {owner}/{name}({repository})を読めません。無いか、非公開で読む資格がありません。非公開なら、そのリポジトリを読める GITHUB_TOKEN=<トークン> を {file} か環境変数に書くか、git に GitHub の資格を入れてください(何もしていません)",
-            "GitHub cannot read {owner}/{name} ({repository}): it does not exist, or it is private and there is no credential that reads it. For a private one, write GITHUB_TOKEN=<token> that reads it in {file} or set it in the environment, or give git a GitHub credential (nothing was done)"
-        )),
-        401 => bail!(crate::tr!(
-            "GitHub が資格({from})を受け付けません。{file} か環境変数の GITHUB_TOKEN を直してください(何もしていません)",
-            "GitHub does not accept the credential ({from}); fix GITHUB_TOKEN in {file} or the environment (nothing was done)"
-        )),
-        _ => bail!(crate::tr!(
-            "GitHub API {status}: {}(何もしていません)",
-            "GitHub API {status}: {} (nothing was done)",
-            v["message"].as_str().unwrap_or("")
+    let want = format!("{}/{}", owner.to_lowercase(), name.to_lowercase());
+    let items = cm.repositories()?;
+    let found = items.into_iter().find(|r| {
+        r["htmlUrl"]
+            .as_str()
+            .and_then(github_path)
+            .is_some_and(|(o, n)| format!("{}/{}", o.to_lowercase(), n.to_lowercase()) == want)
+    });
+    match found {
+        Some(r) => Ok(Some(r)),
+        None => bail!(crate::tr!(
+            "Codemagic から {owner}/{name}({repository})が見えません。{}。リポジトリの URL が正しいかも確かめてください(何もしていません)",
+            "Codemagic cannot see {owner}/{name} ({repository}); {}. Check that the repository URL is right, too (nothing was done)",
+            link_hint()
         )),
     }
-    let s = |k: &str| v[k].as_str().unwrap_or("").to_string();
-    if v["id"].as_u64().is_none() {
-        bail!(crate::tr!(
-            "GitHub の答えにリポジトリの ID がありません({repository})",
-            "GitHub's answer has no repository id ({repository})"
-        ));
-    }
-    Ok(Some(json!({
-        "provider": "github",
-        "id": v["id"],
-        "name": s("name"),
-        "htmlUrl": s("html_url"),
-        "gitUrl": s("clone_url"),
-        "hooksUrl": s("hooks_url"),
-        "language": v["language"].as_str().unwrap_or("other"),
-        "owner": { "name": v["owner"]["login"].as_str().unwrap_or(&owner) },
-        "defaultBranch": s("default_branch"),
-    })))
 }
 
 /// The repository to register: the compose file's `repository`, else the
@@ -230,6 +159,7 @@ pub struct Cm {
     token: String,
     api: String,
     v3: String,
+    socket: String,
     /// Values never to show, even inside Codemagic's own messages.
     hidden: Vec<String>,
 }
@@ -253,7 +183,7 @@ pub struct Group {
 impl Cm {
     /// `hidden`: the Secure values about to be sent, kept out of messages.
     pub fn new(token: String, hidden: Vec<String>) -> Result<Cm> {
-        let (api, v3) = bases()?;
+        let (api, v3, socket) = bases()?;
         let agent: ureq::Agent = ureq::Agent::config_builder()
             .http_status_as_error(false)
             .user_agent(concat!("wrangler-compose/", env!("CARGO_PKG_VERSION")))
@@ -268,6 +198,7 @@ impl Cm {
             token,
             api,
             v3,
+            socket,
             hidden,
         })
     }
@@ -383,6 +314,112 @@ impl Cm {
     }
 
     /// Every app the token sees (the apps API's list).
+    /// One text request to Codemagic's socket (Engine.IO over HTTP
+    /// polling, as Codemagic's screen uses it); the body of the answer.
+    fn socket_call(&self, url: &str, body: Option<&str>) -> Result<String> {
+        let res = match body {
+            None => self.agent.get(url).header("x-auth-token", &self.token).call(),
+            Some(b) => self
+                .agent
+                .post(url)
+                .header("x-auth-token", &self.token)
+                .header("content-type", "text/plain")
+                .send(b.as_bytes()),
+        };
+        let mut res = res.context(crate::tr!(
+            "Codemagic につながりません",
+            "cannot reach Codemagic"
+        ))?;
+        let status = res.status().as_u16();
+        let text = res.body_mut().read_to_string().unwrap_or_default();
+        if status >= 300 {
+            return Err(ApiError {
+                status,
+                message: self.hide(&text),
+            }
+            .into());
+        }
+        Ok(text)
+    }
+
+    /// The GitHub repositories Codemagic sees through its GitHub App, as its
+    /// "add from GitHub" screen reads them: GET /repos starts a task, and
+    /// the items come on Codemagic's socket (REPOSITORY_LIST_UPDATE) until
+    /// the one that says the task is loaded (measured 2026-12-01).
+    pub fn repositories(&self) -> Result<Vec<Value>> {
+        let base = format!("{}/socket.io/?EIO=4&transport=polling", self.socket);
+        let open = self.socket_call(&base, None)?;
+        let sid = open
+            .strip_prefix('0')
+            .and_then(|j| serde_json::from_str::<Value>(j).ok())
+            .and_then(|v| v["sid"].as_str().map(str::to_string))
+            .ok_or_else(|| {
+                anyhow!(crate::tr!(
+                    "Codemagic の通知の口の答えが読めません",
+                    "cannot read the answer of Codemagic's socket"
+                ))
+            })?;
+        let url = format!("{base}&sid={sid}");
+        self.socket_call(&url, Some("40"))?;
+        // The namespace is joined before the list is asked for, so no item
+        // is missed.
+        let mut joined = false;
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(90);
+        while !joined && std::time::Instant::now() < deadline {
+            for p in self.socket_call(&url, None)?.split('\u{1e}') {
+                if p.starts_with("40") {
+                    joined = true;
+                } else if p == "2" {
+                    self.socket_call(&url, Some("3"))?;
+                }
+            }
+        }
+        let tasks = self.call(
+            "GET",
+            &format!("{}/repos?teams=false&provider=github", self.api),
+            None,
+        )?;
+        let mut waiting: Vec<String> = tasks["github"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|t| t.as_str().map(str::to_string))
+            .collect();
+        let mut items = Vec::new();
+        while !waiting.is_empty() {
+            if std::time::Instant::now() >= deadline {
+                bail!(crate::tr!(
+                    "Codemagic からリポジトリの一覧が届きません(90 秒待ちました)。もう一度打ってください(何もしていません)",
+                    "Codemagic did not send the repository list (waited 90 seconds); try again (nothing was done)"
+                ));
+            }
+            for p in self.socket_call(&url, None)?.split('\u{1e}') {
+                if p == "2" {
+                    self.socket_call(&url, Some("3"))?;
+                    continue;
+                }
+                let Some(ev) = p
+                    .strip_prefix("42")
+                    .and_then(|j| serde_json::from_str::<Value>(j).ok())
+                else {
+                    continue;
+                };
+                if ev[0].as_str() != Some("REPOSITORY_LIST_UPDATE") {
+                    continue;
+                }
+                let pl = &ev[1]["payload"];
+                if pl["isLoaded"].as_bool() == Some(true) {
+                    let t = pl["taskId"].as_str().unwrap_or("");
+                    waiting.retain(|w| w != t);
+                } else {
+                    items.extend(pl["items"].as_array().cloned().unwrap_or_default());
+                }
+            }
+        }
+        let _ = self.socket_call(&url, Some("1"));
+        Ok(items)
+    }
+
     pub fn apps(&self) -> Result<Vec<Value>> {
         let v = self.call("GET", &format!("{}/apps", self.api), None)?;
         Ok(v["applications"].as_array().cloned().unwrap_or_default())
@@ -760,10 +797,10 @@ pub struct Now {
 pub fn read(cm: &Cm, c: &Compose, want: &Codemagic) -> Result<Now> {
     let repository = repository(c, want)?;
     let Some(id) = c.codemagic_app_id.clone() else {
-        // Before registering: the repository on GitHub, and no app of it on
+        // Before registering: the repository as Codemagic sees it, and no app of it on
         // Codemagic already (Codemagic hands that one back instead of a new
         // one, and it may be another environment's or another person's).
-        let repo = github_repository(c, &repository)?;
+        let repo = codemagic_repository(cm, &repository)?;
         let apps = cm.apps()?;
         if let Some(r) = &repo
             && let Some(a) = apps.iter().find(|a| {

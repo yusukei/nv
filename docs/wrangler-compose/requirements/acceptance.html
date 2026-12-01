@@ -202,7 +202,7 @@
   <li><code>--dry-run up</code> は、登録・グループと変数の作る・変える・消すを示し、Codemagic を変えない。<code>ps</code> はアプリと変数の状態を示す。どちらにも、API トークンと Secure の値が出ない</li>
   <li><code>--env local up</code> は Codemagic に触れず、手元では何もしないことを知らせる</li>
   <li><code>codemagic</code> のサービスだけの compose ファイルを、<code>package.json</code> の無いフォルダに置き、PATH に Node も nv も無く、Cloudflare のログインも <code>CLOUDFLARE_ACCOUNT_ID</code> も無いまま、<code>--dry-run up</code>・<code>up</code>・<code>ps</code>・<code>down</code> すると、上と同じく Codemagic が compose ファイルのとおりになり(<code>down</code> はグループを消し、<code>down --purge</code> はアプリも消して <code>CODEMAGIC_APP_ID</code> の行を消す)、アプリが無ければ git の origin のリポジトリで登録され、Cloudflare の API は 1 度も呼ばれず、<code>node_modules</code> もできない。<code>logs</code>・<code>build</code>・<code>backup</code> は、することが無いと知らせて終わる</li>
-  <li>失敗: <code>CODEMAGIC_API_TOKEN</code> が無い、または誤っていると、Codemagic に触れる前、または Codemagic の答えを示して止まる。<code>CODEMAGIC_APP_ID</code> のアプリが Codemagic に無いと、何もせずに止まり、行を消せば登録し直すと示す。非公開のリポジトリを読む資格が無い・誤っている、Codemagic の GitHub App がリポジトリに届かない(登録したアプリを消して止まる)と、ID を書かずに止まる。知らないキーを書く・<code>secrets</code> に値をそのまま書くと、何もせずに止まり、場所と理由を示す</li>
+  <li>失敗: <code>CODEMAGIC_API_TOKEN</code> が無い、または誤っていると、Codemagic に触れる前、または Codemagic の答えを示して止まる。<code>CODEMAGIC_APP_ID</code> のアプリが Codemagic に無いと、何もせずに止まり、行を消せば登録し直すと示す。Codemagic の GitHub App がリポジトリに届かない(Codemagic から見えない)と、登録せずに止まる。知らないキーを書く・<code>secrets</code> に値をそのまま書くと、何もせずに止まり、場所と理由を示す</li>
 </ul>
 </article>
 <article class="item" id="ac-022"><h3><span class="id">AC-022</span>Node・npm と nv <span class="refs"><a href="common.html#req-022">REQ-022</a></span></h3>
@@ -223,7 +223,7 @@
   <li><code>wrangler-compose install skill</code> のあと、<code>~/.claude/skills/</code> と <code>~/.agents/skills/</code> に wrangler-compose のスキルがあり、どこに入れたかが出る。<code>nv install skill</code> のあとに打っても(その逆でも)、スキルは 1 つ</li>
   <li><code>wrangler-compose uninstall skill</code> のあと、wrangler-compose のスキルが無くなり、ほかのスキル(nv のスキルを含む)は変わらない</li>
   <li>入れたスキルに、nv の無い PC でも使える手順が書いてある。スキルを入れてある PC で更新すると、スキルの中身も新しい版のものになる</li>
-  <li><code>self update</code> 以外のコマンドを打っても、GitHub へ通信しない。ただし、Codemagic のアプリを新しく作るときに、リポジトリの情報を GitHub で読むのは除く(REQ-021)</li>
+  <li><code>self update</code> 以外のコマンドを打っても、GitHub へ通信しない(Codemagic のアプリを新しく作るときも、リポジトリの情報は Codemagic から読む。REQ-021)</li>
 </ul>
 </article>
 </section>

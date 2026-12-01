@@ -7,7 +7,7 @@
 # app is never touched, down deletes the groups only (the app and the id
 # line stay, Q-13), --dry-run and ps only read and never show a value, --env local
 # does not touch Codemagic, and the ways it stops. A GitHub repository is read
-# from GitHub (owner and name from the compose file's URL) and registered as
+# from Codemagic's own repository list (never from GitHub) and registered as
 # Codemagic's screen does; an app Codemagic already has for it is not taken. It checks the tool's own
 # steps; real Codemagic behavior is checked on a test account (AC-021).
 # Needs: nv and wrangler-compose in $BIN, curl, python3, util-linux script.
@@ -53,10 +53,8 @@ for p in "$CF" "$CM"; do
   for _ in $(seq 1 50); do curl -s "http://127.0.0.1:$p/" >/dev/null && break; sleep 0.1; done
 done
 export CLOUDFLARE_API_BASE_URL="http://127.0.0.1:$CF/client/v4" CLOUDFLARE_API_TOKEN=fake CLOUDFLARE_ACCOUNT_ID=acc
-export CODEMAGIC_API_BASE_URL="http://127.0.0.1:$CM" GITHUB_API_BASE_URL="http://127.0.0.1:$CM/github"
-# No GitHub credential from this PC's git reaches the fake.
+export CODEMAGIC_API_BASE_URL="http://127.0.0.1:$CM"
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
-unset GITHUB_TOKEN
 export NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost NV_LANG=en
 
 wc() { "$BIN/wrangler-compose" "$@" 2>&1; }
@@ -143,7 +141,7 @@ grep -q "added CODEMAGIC_APP_ID=$ID1" <<<"$out" || fail "id not announced: $out"
 want='{"firebase": {"FB_KEY": ["fb-secret-1", true], "PROJECT": ["shop-dev", false], "REGION": ["asia", false]}, "store": {"STORE_APP_KEY": ["store-secret-1", true], "STORE_DOMAIN": ["shop-ac-1.example", false]}}'
 [[ "$(app_state "$ID1")" == "$want" ]] || fail "groups after up: $(app_state "$ID1")"
 [[ $(cm 'POST /api/v3/variable-groups/.*/variables$') == 4 ]] || fail "one bulk call per group and Secure"
-[[ $(cm 'GET /github/repos/example/shop$') -ge 1 ]] || fail "the repository was not read from GitHub"
+[[ $(cm 'GET /repos?teams=false&provider=github$') -ge 1 ]] || fail "the repository was not read from Codemagic's list"
 state | python3 -c '
 import json, sys
 a = json.load(sys.stdin)["apps"][sys.argv[1]]
@@ -157,18 +155,15 @@ grep -q "Codemagic already has an app $ID1 for https://github.com/example/shop (
 grep -q "write CODEMAGIC_APP_ID=$ID1 in" <<<"$out" || fail "how to use it not said: $out"
 [[ $(changes_since "$n") == 0 ]] || fail "Codemagic changed for a repository with an app"
 
-# A private repository: GitHub is read with GITHUB_TOKEN, never shown; without
-# a credential, or with a wrong one, it stops before Codemagic is changed.
+# A repository Codemagic does not see (its GitHub App does not reach it):
+# it stops before Codemagic is changed, and says how to make it seen. A
+# private one Codemagic sees is registered like any other.
 n=$(lines)
-out=$(SHOP_REPO=private-shop wc --env ac-2 --dry-run up) && fail "ran without reading a private repository"
-grep -q 'GitHub cannot read example/private-shop' <<<"$out" || fail "private repository message: $out"
-grep -q 'GITHUB_TOKEN=<token>' <<<"$out" || fail "how to read it not said: $out"
-out=$(SHOP_REPO=private-shop GITHUB_TOKEN=gh-wrong wc --env ac-2 --dry-run up) && fail "ran with a wrong GitHub credential"
-grep -q 'GitHub does not accept the credential (GITHUB_TOKEN)' <<<"$out" || fail "wrong GitHub credential message: $out"
-grep -q 'gh-wrong' <<<"$out" && fail "the GitHub credential was shown"
-out=$(SHOP_REPO=private-shop GITHUB_TOKEN=gh-token wc --env ac-2 --dry-run up) || fail "a private repository with GITHUB_TOKEN: $out"
+out=$(SHOP_REPO=hidden-shop wc --env ac-2 --dry-run up) && fail "ran for a repository Codemagic does not see"
+grep -q 'Codemagic cannot see example/hidden-shop' <<<"$out" || fail "unseen repository message: $out"
+grep -q "Codemagic's GitHub App" <<<"$out" || fail "how to make it seen not said: $out"
+out=$(SHOP_REPO=private-shop wc --env ac-2 --dry-run up) || fail "a private repository Codemagic sees: $out"
 grep -q 'https://github.com/example/private-shop will be registered' <<<"$out" || fail "private registration not announced: $out"
-grep -q 'gh-token' <<<"$out" && fail "the GitHub credential was shown"
 [[ $(changes_since "$n") == 0 ]] || fail "a dry run changed Codemagic"
 
 # A wrong token: Codemagic's answer at its first call, never the token.
@@ -190,17 +185,15 @@ grep -q 'Codemagic API 403' <<<"$out" || fail "read-only token at registration: 
 grep -q 'Another up finishes the rest' <<<"$out" || fail "how to finish not said: $out"
 grep -q CODEMAGIC_APP_ID .env.ac-2 && fail "an id was written after a failed registration"
 
-# A repository the GitHub App does not reach: Codemagic still registers it
-# (provider generic), so up deletes that app again, writes no id and says how
-# to link it. An app like that already in CODEMAGIC_APP_ID stops up too.
+# A repository the GitHub App does not reach is not in Codemagic's list:
+# nothing is registered. An app Codemagic holds without the GitHub App,
+# already in CODEMAGIC_APP_ID, stops up too.
 sed -i.bak 's#github.com/example/#github.com/elsewhere/#' wrangler-compose.yaml && rm wrangler-compose.yaml.bak
 n=$(lines)
-out=$(wc_yes ac-2 up) && fail "up went on with an unlinked repository"
-grep -q 'without linking it to GitHub' <<<"$out" || fail "unlinked message: $out"
-grep -q "Codemagic's GitHub App" <<<"$out" || fail "how to link not said: $out"
-grep -q CODEMAGIC_APP_ID .env.ac-2 && fail "an id was written for an unlinked app"
-[[ $(tail -n +"$((n + 1))" cm.log | grep -a -c -E '^DELETE /apps/') == 1 ]] || fail "the unlinked app was not deleted"
-[[ $(tail -n +"$((n + 1))" cm.log | grep -a -c -E '^POST /api/v3/') == 0 ]] || fail "groups were made on an unlinked app"
+out=$(wc_yes ac-2 up) && fail "up went on with a repository Codemagic does not see"
+grep -q 'Codemagic cannot see elsewhere/shop-2' <<<"$out" || fail "unseen message: $out"
+grep -q CODEMAGIC_APP_ID .env.ac-2 && fail "an id was written for an unseen repository"
+[[ $(tail -n +"$((n + 1))" cm.log | grep -a -c -E '^POST /apps') == 0 ]] || fail "an unseen repository was registered"
 G=$(curl -fsS -X POST -H 'x-auth-token: cm-token' -H 'content-type: application/json' "$API/apps" -d '{"repositoryUrl":"https://github.com/elsewhere/shop"}' | python3 -c 'import json,sys; print(json.load(sys.stdin)["_id"])')
 out=$(CODEMAGIC_APP_ID=$G wc --env ac-2 --dry-run up) && fail "ran with an unlinked app"
 grep -q "Codemagic app $G is not linked to GitHub" <<<"$out" || fail "unlinked app message: $out"

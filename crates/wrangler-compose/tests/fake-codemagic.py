@@ -8,18 +8,20 @@ impossible to delete (500); a GitHub repository the GitHub App does not
 reach (here: anything outside github.com/example/) is still registered, as
 provider "generic". A GitHub repository sent as Codemagic's screen sends
 it ("repo") is linked when the GitHub App reaches it (github.com/example/),
-and a second one of the same repository hands back the first app. GitHub's
-API is served at /github (GITHUB_API_BASE_URL): the example/ and elsewhere/
-repositories, of which example/private-shop needs GH_TOKEN. The token
+and a second one of the same repository hands back the first app. The
+repositories Codemagic sees through its GitHub App (the example/ ones) come
+as its screen gets them: GET /repos starts a task and the items arrive on the
+socket (Engine.IO polling at /socket.io/), then the task's end. The token
 cm-readonly may only read. Lists come in pages of 2, so paging is
 exercised. It is not a model of Codemagic. Logs every request to stderr;
 GET /__state gives the whole state (Secure values too) for the test to
 check."""
-import json, re, sys, threading, uuid
+import json, re, sys, threading, time, uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 TOKEN = "cm-token"
-GH_TOKEN = "gh-token"
+SEEN = ["shop", "shop-2", "private-shop", "app-only"]
+SOCKETS = {}  # sid -> queued packets
 PAGE = 2
 S = {"apps": {}, "groups": {}}  # app id -> {repo, name}; group id -> {app, name, vars[]}
 LOCK = threading.Lock()
@@ -47,6 +49,16 @@ class H(BaseHTTPRequestHandler):
     def handle_any(self, method):
         n = int(self.headers.get("content-length") or 0)
         raw = self.rfile.read(n) if n else b""
+        if self.path.startswith("/socket.io/"):
+            # The socket only carries what Codemagic sends; not logged, so
+            # the test's counts of requests stay those of the API.
+            text = socket(method, self.path.partition("?")[2], raw).encode()
+            self.send_response(200)
+            self.send_header("content-type", "text/plain")
+            self.send_header("content-length", str(len(text)))
+            self.end_headers()
+            self.wfile.write(text)
+            return
         # The test's own probes (readiness, state) are not logged.
         if self.path not in ("/", "/__state"):
             sys.stderr.write(f"{method} {self.path}\n"); sys.stderr.flush()
@@ -74,9 +86,15 @@ def route(method, path, raw, headers):
         return 200, {}, {}
     if p == "/__state":
         return 200, S, {}
-    m = re.fullmatch(r"/github/repos/([^/]+)/([^/]+)", p)
-    if m:
-        return github(m.group(1), m.group(2), headers.get("authorization")) + ({},)
+    if p == "/repos" and method == "GET":
+        if headers.get("x-auth-token") not in (TOKEN, "cm-readonly"):
+            return 401, {"message": "Authentication credentials were not provided or are invalid"}, {}
+        task = str(uuid.uuid4())
+        items = [seen_repo(n) for n in SEEN]
+        for q in SOCKETS.values():
+            q.append("42" + json.dumps(["REPOSITORY_LIST_UPDATE", {"payload": {"teamId": "team-1", "items": items}}]))
+            q.append("42" + json.dumps(["REPOSITORY_LIST_UPDATE", {"payload": {"teamId": "team-1", "isLoaded": True, "taskId": task}}]))
+        return 202, {"team-1": {"github": task}, "github": [task]}, {}
     token = headers.get("x-auth-token")
     if token == "cm-readonly" and method != "GET":
         return 403, {"message": "You do not have permission to perform this action"}, {}
@@ -92,20 +110,41 @@ def route(method, path, raw, headers):
     return r[0], r[1], {}
 
 
-def github(owner, name, auth):
-    if owner not in ("example", "elsewhere"):
-        return 404, {"message": "Not Found"}
-    if auth is not None and auth != f"Bearer {GH_TOKEN}":
-        return 401, {"message": "Bad credentials"}
-    if name == "private-shop" and auth is None:
-        return 404, {"message": "Not Found"}
-    gid = int(uuid.uuid5(uuid.NAMESPACE_URL, f"{owner}/{name}").int % 10**9)
-    return 200, {"id": gid, "name": name, "full_name": f"{owner}/{name}",
-                 "owner": {"login": owner}, "private": name == "private-shop",
-                 "html_url": f"https://github.com/{owner}/{name}",
-                 "clone_url": f"https://github.com/{owner}/{name}.git",
-                 "hooks_url": f"https://api.github.com/repos/{owner}/{name}/hooks",
-                 "language": "Rust", "default_branch": "main"}
+def seen_repo(name):
+    gid = int(uuid.uuid5(uuid.NAMESPACE_URL, f"example/{name}").int % 10**9)
+    return {"id": gid, "name": name, "private": name == "private-shop", "language": "Swift",
+            "htmlUrl": f"https://github.com/example/{name}",
+            "gitUrl": f"git://github.com/example/{name}.git",
+            "owner": {"id": 1, "name": "example", "type": "User"}, "provider": "github",
+            "defaultBranch": "main", "url": f"https://api.github.com/repos/example/{name}",
+            "hooksUrl": f"https://api.github.com/repos/example/{name}/hooks"}
+
+
+def socket(method, qs, raw):
+    """Engine.IO v4 over HTTP polling, as much as the tool uses."""
+    q = dict(x.split("=", 1) for x in qs.split("&") if "=" in x)
+    sid = q.get("sid")
+    if sid is None:
+        sid = uuid.uuid4().hex
+        with LOCK:
+            SOCKETS[sid] = []
+        return "0" + json.dumps({"sid": sid, "upgrades": [], "pingInterval": 25000, "pingTimeout": 20000, "maxPayload": 1000000})
+    if method == "POST":
+        body = raw.decode()
+        with LOCK:
+            if body == "40":
+                SOCKETS.setdefault(sid, []).append("40" + json.dumps({"sid": sid}))
+            elif body == "1":
+                SOCKETS.pop(sid, None)
+        return "ok"
+    for _ in range(40):
+        with LOCK:
+            out = SOCKETS.get(sid, [])
+            if out:
+                SOCKETS[sid] = []
+                return "\x1e".join(out)
+        time.sleep(0.05)
+    return "6"
 
 
 def app_json(i, app):
