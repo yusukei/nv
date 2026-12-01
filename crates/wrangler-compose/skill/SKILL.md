@@ -47,7 +47,10 @@ on PATH and puts the dependencies in from `package-lock.json` itself.
   retype) and writes `CODEMAGIC_APP_ID` into `.env.<env>`, then puts the compose file's `groups` into its
   variable groups; `down` deletes those groups only (the app and the id stay);
   `down --purge` deletes the app too and removes the `CODEMAGIC_APP_ID` line. The repository is
-  `repository`, else git's origin (read from git's config). If Codemagic already has an app for the repository, `up` stops and names its id; ask the
+  `repository`, else git's origin. A github.com repository is read from GitHub first (a private one with
+  `GITHUB_TOKEN` or git's credential; never print it); no SSH key is used. If Codemagic's GitHub App does not
+  reach the repository, `up` deletes the app it just registered and stops: the user installs the App, then
+  `up` again. Codemagic holds one app per repository: if one exists, `up` stops and names its id; ask the
   user before writing it to `CODEMAGIC_APP_ID`. It also needs `CODEMAGIC_API_TOKEN` from the user; never
   print it. Nothing happens locally, and its variables need no value in `.env.local`.
   A compose file with only a codemagic service needs no Node, Wrangler, `package.json` or Cloudflare

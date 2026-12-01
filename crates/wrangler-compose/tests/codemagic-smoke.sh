@@ -6,9 +6,9 @@
 # --update-secret, unwritten variables and groups go, another environment's
 # app is never touched, down deletes the groups only (the app and the id
 # line stay, Q-13), --dry-run and ps only read and never show a value, --env local
-# does not touch Codemagic, and the ways it stops. The app is registered from
-# the repository URL (the compose file's, else git's origin); an app Codemagic
-# already has for the repository is not taken. It checks the tool's own
+# does not touch Codemagic, and the ways it stops. A GitHub repository is read
+# from GitHub (owner and name from the compose file's URL) and registered as
+# Codemagic's screen does; an app Codemagic already has for it is not taken. It checks the tool's own
 # steps; real Codemagic behavior is checked on a test account (AC-021).
 # Needs: nv and wrangler-compose in $BIN, curl, python3, util-linux script.
 set -euo pipefail
@@ -22,7 +22,7 @@ git init -q .
 cat >> wrangler-compose.yaml <<'YAML'
   mobile:
     type: codemagic
-    repository: https://git.example.com/example/${SHOP_REPO:-shop}
+    repository: https://github.com/example/${SHOP_REPO:-shop}
     groups:
       store:
         environment:
@@ -37,7 +37,7 @@ YAML
 for e in ac-1 ac-2; do
   printf 'CLOUDFLARE_ACCOUNT_ID=acc\nSTRIPE_KEY=sk_test_remote\nWEB_DOMAIN=shop-%s.example\nSTORE_APP_KEY=store-secret-1\nFIREBASE_KEY=fb-secret-1' "$e" > ".env.$e"
 done
-# An app Codemagic already has for a repository is not taken, so ac-2 builds another one.
+# Codemagic holds one app per GitHub repository, so ac-2 builds another one.
 printf '\nSHOP_REPO=shop-2' >> .env.ac-2
 "$BIN/nv" run npm install --no-audit --no-fund >/dev/null
 
@@ -53,8 +53,10 @@ for p in "$CF" "$CM"; do
   for _ in $(seq 1 50); do curl -s "http://127.0.0.1:$p/" >/dev/null && break; sleep 0.1; done
 done
 export CLOUDFLARE_API_BASE_URL="http://127.0.0.1:$CF/client/v4" CLOUDFLARE_API_TOKEN=fake CLOUDFLARE_ACCOUNT_ID=acc
-export CODEMAGIC_API_BASE_URL="http://127.0.0.1:$CM"
+export CODEMAGIC_API_BASE_URL="http://127.0.0.1:$CM" GITHUB_API_BASE_URL="http://127.0.0.1:$CM/github"
+# No GitHub credential from this PC's git reaches the fake.
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+unset GITHUB_TOKEN
 export NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost NV_LANG=en
 
 wc() { "$BIN/wrangler-compose" "$@" 2>&1; }
@@ -116,7 +118,7 @@ grep -q 'mobile: the Codemagic service does nothing locally' <<<"$out" || fail "
 # A dry run shows the registration, groups and variables; only reads.
 n=$(lines)
 out=$(wc --env ac-1 --dry-run up)
-grep -q 'mobile: environment ac-1 has no Codemagic app yet; https://git.example.com/example/shop will be registered' <<<"$out" || fail "registration not announced: $out"
+grep -q 'mobile: environment ac-1 has no Codemagic app yet; https://github.com/example/shop will be registered' <<<"$out" || fail "registration not announced: $out"
 grep -q '+ create     Codemagic app (mobile)' <<<"$out" || fail "plan (app): $out"
 grep -q '+ create     Codemagic variable group store' <<<"$out" || fail "plan (group): $out"
 grep -q 'STORE_DOMAIN: + "shop-ac-1.example"' <<<"$out" || fail "plan (plain value): $out"
@@ -141,21 +143,33 @@ grep -q "added CODEMAGIC_APP_ID=$ID1" <<<"$out" || fail "id not announced: $out"
 want='{"firebase": {"FB_KEY": ["fb-secret-1", true], "PROJECT": ["shop-dev", false], "REGION": ["asia", false]}, "store": {"STORE_APP_KEY": ["store-secret-1", true], "STORE_DOMAIN": ["shop-ac-1.example", false]}}'
 [[ "$(app_state "$ID1")" == "$want" ]] || fail "groups after up: $(app_state "$ID1")"
 [[ $(cm 'POST /api/v3/variable-groups/.*/variables$') == 4 ]] || fail "one bulk call per group and Secure"
+[[ $(cm 'GET /github/repos/example/shop$') -ge 1 ]] || fail "the repository was not read from GitHub"
 state | python3 -c '
 import json, sys
 a = json.load(sys.stdin)["apps"][sys.argv[1]]
-assert a["repo"] == "https://git.example.com/example/shop", a' "$ID1" || fail "not registered from the URL"
+assert a["provider"] == "github" and a["gid"], a' "$ID1" || fail "not registered as a GitHub repository"
 
 # Codemagic already has an app for the repository: nothing is registered, and
 # the app is named, not taken (Codemagic would hand it back).
 n=$(lines)
 out=$(SHOP_REPO=shop wc --env ac-2 --dry-run up) && fail "ran for a repository with an app"
-# The same repository written another way is the same repository.
-out2=$(SHOP_REPO=shop.git wc --env ac-2 --dry-run up) && fail "ran for a repository with an app (.git)"
-grep -q "Codemagic already has an app $ID1" <<<"$out2" || fail "existing app (.git): $out2"
-grep -q "Codemagic already has an app $ID1 for https://git.example.com/example/shop (shop)" <<<"$out" || fail "existing app message: $out"
+grep -q "Codemagic already has an app $ID1 for https://github.com/example/shop (shop)" <<<"$out" || fail "existing app message: $out"
 grep -q "write CODEMAGIC_APP_ID=$ID1 in" <<<"$out" || fail "how to use it not said: $out"
 [[ $(changes_since "$n") == 0 ]] || fail "Codemagic changed for a repository with an app"
+
+# A private repository: GitHub is read with GITHUB_TOKEN, never shown; without
+# a credential, or with a wrong one, it stops before Codemagic is changed.
+n=$(lines)
+out=$(SHOP_REPO=private-shop wc --env ac-2 --dry-run up) && fail "ran without reading a private repository"
+grep -q 'GitHub cannot read example/private-shop' <<<"$out" || fail "private repository message: $out"
+grep -q 'GITHUB_TOKEN=<token>' <<<"$out" || fail "how to read it not said: $out"
+out=$(SHOP_REPO=private-shop GITHUB_TOKEN=gh-wrong wc --env ac-2 --dry-run up) && fail "ran with a wrong GitHub credential"
+grep -q 'GitHub does not accept the credential (GITHUB_TOKEN)' <<<"$out" || fail "wrong GitHub credential message: $out"
+grep -q 'gh-wrong' <<<"$out" && fail "the GitHub credential was shown"
+out=$(SHOP_REPO=private-shop GITHUB_TOKEN=gh-token wc --env ac-2 --dry-run up) || fail "a private repository with GITHUB_TOKEN: $out"
+grep -q 'https://github.com/example/private-shop will be registered' <<<"$out" || fail "private registration not announced: $out"
+grep -q 'gh-token' <<<"$out" && fail "the GitHub credential was shown"
+[[ $(changes_since "$n") == 0 ]] || fail "a dry run changed Codemagic"
 
 # A wrong token: Codemagic's answer at its first call, never the token.
 out=$(CODEMAGIC_API_TOKEN=wrong-token-9 wc --env ac-1 --dry-run up) && fail "ran with a wrong token"
@@ -175,6 +189,23 @@ out=$(CODEMAGIC_API_TOKEN=cm-readonly wc_yes ac-2 up) && fail "registered with a
 grep -q 'Codemagic API 403' <<<"$out" || fail "read-only token at registration: $out"
 grep -q 'Another up finishes the rest' <<<"$out" || fail "how to finish not said: $out"
 grep -q CODEMAGIC_APP_ID .env.ac-2 && fail "an id was written after a failed registration"
+
+# A repository the GitHub App does not reach: Codemagic still registers it
+# (provider generic), so up deletes that app again, writes no id and says how
+# to link it. An app like that already in CODEMAGIC_APP_ID stops up too.
+sed -i.bak 's#github.com/example/#github.com/elsewhere/#' wrangler-compose.yaml && rm wrangler-compose.yaml.bak
+n=$(lines)
+out=$(wc_yes ac-2 up) && fail "up went on with an unlinked repository"
+grep -q 'without linking it to GitHub' <<<"$out" || fail "unlinked message: $out"
+grep -q "Codemagic's GitHub App" <<<"$out" || fail "how to link not said: $out"
+grep -q CODEMAGIC_APP_ID .env.ac-2 && fail "an id was written for an unlinked app"
+[[ $(tail -n +"$((n + 1))" cm.log | grep -a -c -E '^DELETE /apps/') == 1 ]] || fail "the unlinked app was not deleted"
+[[ $(tail -n +"$((n + 1))" cm.log | grep -a -c -E '^POST /api/v3/') == 0 ]] || fail "groups were made on an unlinked app"
+G=$(curl -fsS -X POST -H 'x-auth-token: cm-token' -H 'content-type: application/json' "$API/apps" -d '{"repositoryUrl":"https://github.com/elsewhere/shop"}' | python3 -c 'import json,sys; print(json.load(sys.stdin)["_id"])')
+out=$(CODEMAGIC_APP_ID=$G wc --env ac-2 --dry-run up) && fail "ran with an unlinked app"
+grep -q "Codemagic app $G is not linked to GitHub" <<<"$out" || fail "unlinked app message: $out"
+curl -fsS -o /dev/null -X DELETE -H 'x-auth-token: cm-token' "$API/apps/$G"
+cp compose.orig wrangler-compose.yaml
 
 # Nothing changed: no app is added and nothing is changed.
 n=$(lines)
@@ -241,7 +272,7 @@ ID2=$(app_id ac-2)
 # ps shows the app and its variables, by GET only, never a value.
 n=$(lines)
 out=$(wc --env ac-1 ps)
-grep -q "^mobile .*codemagic present .*$ID1  shop  https://git.example.com/example/shop" <<<"$out" || fail "ps app: $out"
+grep -q "^mobile .*codemagic present .*$ID1  shop  https://github.com/example/shop" <<<"$out" || fail "ps app: $out"
 grep -q '^mobile.store .*STORE_APP_KEY  Secure' <<<"$out" || fail "ps Secure: $out"
 grep -q '^mobile.store .*STORE_DOMAIN  has a value' <<<"$out" || fail "ps plain: $out"
 grep -q 'new-ac-1.example' <<<"$out" && fail "ps showed a value"
@@ -303,12 +334,12 @@ only() { bare "$BIN/wrangler-compose" "$@" 2>&1; }
 # Without a repository nor a git origin, it stops and says what to write.
 out=$(only --env prod --dry-run up) && fail "codemagic-only ran without a repository"
 grep -q 'write repository: <URL> in the codemagic service' <<<"$out" || fail "no-repository message: $out"
-git -C "$ONLY" init -q . && git -C "$ONLY" remote add origin https://git.example.com/example/app-only.git
+git -C "$ONLY" init -q . && git -C "$ONLY" remote add origin https://github.com/example/app-only.git
 printf '.env.*\n.wrangler/\n' > "$ONLY/.gitignore"
 cf_before=$(command wc -l < api.log | tr -d ' ')
 n=$(lines)
 out=$(only --env prod --dry-run up) || fail "codemagic-only dry run: $out"
-grep -q 'mobile: environment prod has no Codemagic app yet; https://git.example.com/example/app-only.git will be registered' <<<"$out" || fail "codemagic-only registration not announced: $out"
+grep -q 'mobile: environment prod has no Codemagic app yet; https://github.com/example/app-only.git will be registered' <<<"$out" || fail "codemagic-only registration not announced: $out"
 grep -q '+ create     Codemagic app (mobile)' <<<"$out" || fail "codemagic-only plan (app): $out"
 grep -q '+ create     Codemagic variable group store' <<<"$out" || fail "codemagic-only plan: $out"
 grep -q -e 'Wrangler' -e 'package.json' -e '^nv:' <<<"$out" && fail "codemagic-only reached Node or Wrangler: $out"
@@ -323,7 +354,7 @@ ID3=$(sed -n 's/^CODEMAGIC_APP_ID=//p' "$ONLY/.env.prod")
 state | python3 -c '
 import json, sys
 a = json.load(sys.stdin)["apps"][sys.argv[1]]
-assert a["repo"] == "https://git.example.com/example/app-only.git", a' "$ID3" || fail "codemagic-only app not registered from git's origin"
+assert a["provider"] == "github", a' "$ID3" || fail "codemagic-only app not linked to GitHub"
 want='{"store": {"STORE_APP_KEY": ["only-secret", true], "STORE_DOMAIN": ["only.example", false]}}'
 [[ "$(app_state "$ID3")" == "$want" ]] || fail "codemagic-only groups: $(app_state "$ID3")"
 n=$(lines)
