@@ -105,18 +105,39 @@ pub fn github_path(repository: &str) -> Option<(String, String)> {
 
 /// The repository as Codemagic's "add from GitHub" sends it, made from the
 /// URL in the compose file (DES-022): None when the repository is not on
-/// github.com. GitHub itself is never asked.
-pub fn github_repository(repository: &str) -> Option<Value> {
-    let (owner, name) = github_path(repository)?;
-    Some(json!({
+/// github.com. GitHub itself is never asked: `id` is 0 and `defaultBranch`
+/// is the current branch of git in the compose file's folder.
+pub fn github_repository(c: &Compose, repository: &str) -> Result<Option<Value>> {
+    let Some((owner, name)) = github_path(repository) else {
+        return Ok(None);
+    };
+    let branch = std::process::Command::new("git")
+        .args(["branch", "--show-current"])
+        .current_dir(&c.root)
+        .stderr(std::process::Stdio::null())
+        .output()
+        .ok()
+        .filter(|o| o.status.success())
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+        .filter(|b| !b.is_empty());
+    let Some(branch) = branch else {
+        bail!(crate::tr!(
+            "{} の git の今のブランチが分かりません(git のリポジトリでないか、ブランチに居ません)。Codemagic に登録できません(何もしていません)",
+            "cannot tell the current git branch in {} (not a git repository, or not on a branch), so nothing can be registered on Codemagic (nothing was done)",
+            c.root.display()
+        ));
+    };
+    Ok(Some(json!({
         "provider": "github",
+        "id": 0,
+        "defaultBranch": branch,
         "name": name,
         "htmlUrl": format!("https://github.com/{owner}/{name}"),
         "gitUrl": format!("https://github.com/{owner}/{name}.git"),
         "hooksUrl": format!("https://api.github.com/repos/{owner}/{name}/hooks"),
         "language": "other",
         "owner": { "name": owner },
-    }))
+    })))
 }
 
 /// The repository to register: the compose file's `repository`, else the
@@ -681,7 +702,7 @@ pub fn read(cm: &Cm, c: &Compose, want: &Codemagic) -> Result<Now> {
         // Before registering: the repository on GitHub, and no app of it on
         // Codemagic already (Codemagic hands that one back instead of a new
         // one, and it may be another environment's or another person's).
-        let repo = github_repository(&repository);
+        let repo = github_repository(c, &repository)?;
         let apps = cm.apps()?;
         if let Some(r) = &repo
             && let Some(a) = apps.iter().find(|a| {

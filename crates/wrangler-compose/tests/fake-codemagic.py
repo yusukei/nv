@@ -97,7 +97,7 @@ def respond(method, p, q, j):
         return 200, {"applications": [app_json(i, a) for i, a in S["apps"].items()]}
     if p == "/apps" and method == "POST" and "repo" in j:
         r = j["repo"]
-        missing = [k for k in ("name", "gitUrl", "language", "hooksUrl") if not r.get(k)]
+        missing = [k for k in ("id", "defaultBranch", "name", "gitUrl", "language", "hooksUrl") if r.get(k) is None or r.get(k) == ""]
         if missing:
             return 400, {"error": "Invalid repository: missing required fields " + ", ".join(missing)}
         for i, a in S["apps"].items():
